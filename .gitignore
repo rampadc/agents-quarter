@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.data/
+*.sqlite*
+test-results/
+.DS_Store
+/agent-quarter-export/
+/agent-quarter-codex-handoff.zip
+/agents-quarter-public-source.zip
+/ingest-token
+/mcp-token
+/codex-spool/
+
+# Keep generated verification captures local except the public examples.
+/screenshots/*
+!/screenshots/fixture-four-seat-islands.png
+!/screenshots/fixture-four-seat-island-closeup.png

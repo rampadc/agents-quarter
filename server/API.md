@@ -1,0 +1,44 @@
+# Local API
+
+The HTTP server binds to `127.0.0.1:4310`. In development the UI runs on port 5175 and proxies `/api` and `/ws` to it. Browser writes require the local UI's Origin. Provider events use a scoped bearer token stored at `~/.agent-quarter/ingest-token` with owner-only permissions. Set `AGENT_QUARTER_DATA_DIR` to override the data directory.
+
+## State
+
+`GET /api/state?mode=real|demo` returns the current office. Omit the mode to use the saved preference. `GET /ws?mode=real|demo` upgrades to a connection that immediately sends `{"type":"state","state":{...}}` and sends the same envelope on changes. Omit the mode to follow the saved preference.
+
+- `groups`: `{id,name,kind,parentId,color,icon,order,theme}`. Group kinds are `organization`, `workspace`, `building`, `floor`, `department`, and `room`. Optional levels can be skipped. `theme` is `office` or `workshop`.
+- `projects`: `{id,name,groupId,visibility,color,icon,paths,repositoryRoots,rules,order,ignored}`. Missing assignments have `groupId:null`; hidden, excluded and ignored projects remain visible in management. Rules are `{pattern,field}` with `field` of `cwd` or `repositoryRoot`. Glob `**` matches across directories, `*` within a directory, and `?` one non-slash character.
+- `workers` includes the observed task and optional Codex `sessionTitle`, plus `attention` as `{kind,message,tool}` and `completion` as `{id,message,current,unread,viewed}` when available. `current` identifies a completion that still governs the worker's presence. `unread` reflects its read state and `viewed` tracks acknowledgements in Agents Quarter. An unread current Codex completion keeps a worker from departing. Worker types are `employee`, `contractor` and `subagent`. Model class and rank are `unknown` when unclassified. Appearance is `{seed,skin,hair,clothing,archetype,palette}`. Local Codex UUIDs support an original session link. Privacy mode conceals notice text, tool names, chat titles and session links.
+- `events`: recent visible events with their canonical envelope plus `receivedAt`, `workerId` and resolved `projectId`. Message and delegation events can include `counterpartyWorkerId` when both participants are visible. Events and workers for discovered inbox projects appear only after assignment. A long silence can be shown as inferred inactivity after the configured departure interval. Public state suppresses private paths in privacy mode.
+- `preferences`: `{mode,privacyMode,ambient,hideCompleted,hideInactive,attentionOnly,soloProjectId,soloGroupId,retentionDays,departureMinutes}`.
+- `models`: `{id,provider,match,pattern,family,workerClass,archetype,palette,aliases,reasoningRanks,supportedReasoning,capabilityRating}`. Match type is `exact`, `family` (model prefix) or `provider`. Exact identifiers and aliases take precedence over family rules and provider defaults.
+- `integrations`: array of `{id,name,status,lastSeenAt,capabilities,detail}`. Status values are `connected`, `disconnected` and `not-configured`.
+- `demo`: `{playing,speed,position,duration}`. Position and duration are milliseconds.
+
+`POST /api/groups`, `POST /api/projects`, `POST /api/models` accept a record with optional ID. Update with `PATCH /api/{collection}/:id` and delete with `DELETE /api/{collection}/:id`. Use `GET /api/workers?includeHidden=true` to manage individually hidden workers on visible projects. Worker updates use `PATCH /api/workers/:id` with `{name?,appearance?,hidden?,projectId?}`. `POST /api/workers` creates a persistent local employee with `{name,projectId?,appearance?}`. Deleting a worker hides its identity and history from the office. Excluding a project through PATCH supports explicit `purge:true` to remove previously collected telemetry. A DELETE request to a project with existing telemetry requires prior exclusion and explicit purge.
+
+`GET /api/preferences` reads preferences and `PATCH /api/preferences` applies partial updates. `GET /api/export` exports the visible real office as JSON. `POST /api/demo` controls playback with `{action:"start"|"pause"|"reset"|"speed"|"seek",speed?,position?}`.
+
+`PATCH /api/projects/visibility` accepts `{ids,visibility}` with visibility `"visible"` or `"hidden"`. Changes are atomic across the supplied IDs. The request fails if any project is missing, ignored or excluded.
+
+`GET /api/workers/:id/history` returns `{worker,events}` with up to 100 retained events, newest first. History is available for departed workers whose project and worker remain visible. `POST /api/workers/:id/read` accepts `{id}` using the displayed completion ID and returns `{read,viewed}` for that completion. The acknowledgement sets `viewed` and clears `unread` for demo, non-Codex and Codex subagent completions. Main Codex chats use the native read state. A Codex subagent dismissal requires the current completion ID. Both routes accept `?mode=real|demo`.
+
+## Provider adapter
+
+`POST /api/events` accepts a single canonical event or an array of up to 100 events. A canonical event is `{id,version:1,provider,instanceId,sessionId,agentId?,parentAgentId?,projectId?,turnId?,type,occurredAt,provenance,confidence?,correlationId?,payload}`. Identifiers are stable within a provider instance. Provenance is `observed`, `reported`, `inferred` or `unknown`. Payload keys include `cwd`, `repositoryRoot`, `projectName`, `task`, `name`, `status`, `tool`, `model`, `reasoning`, `role`, `sessionUrl`, `message`, `progress`, and `employee`. Unknown payload fields are discarded. Occurrence times are ISO timestamps. Event types are dot-separated, for example `agent.started`, `task.completed`, `subagent.started`, and `provider.disconnected`. The result is `{results:[{status:"accepted"|"duplicate"|"excluded",workerId?,projectId?}]}`.
+
+`POST /api/events/resolve` accepts `{provider,instanceId,sessionId,projectId?,cwd?,repositoryRoot?}` and returns `{projectId,visibility}` before a provider spools or transmits content. For downtime, the service publishes an atomic owner-only `exclusions.json` to its data directory. It contains `{version:1,projects:[{id,paths,repositoryRoots,rules}],sessions:[{provider,instanceId,sessionId}]}`. Path entries match directory boundaries. It contains only the configuration necessary to enforce exclusions.
+
+`GET /api/integrations/codex` reports installation and detected capabilities. `POST /api/integrations/codex/import` enables continuing local scans and triggers an initial scan and spool drain. Disable scanning with `PATCH /api/integrations/codex` and `{scanEnabled:false}`. Installation remains opt-in through the provider installer.
+
+## Optional MCP
+
+Set `AGENT_QUARTER_ENABLE_MCP=1` to enable `POST /mcp` with its separate owner-only `mcp-token` in the data directory. The bearer token is intended for a trusted local MCP client. Requests and tool responses use JSON-RPC and MCP's HTTP JSON response mode. Supported tools are `register_employee`, `report_status`, `get_assignments`, `send_message`, `delegate_assignment`, `request_attention`, and `complete_assignment`. Assignments and self-reported activity persist locally. Supply an `externalId` and `name` to register. Retain the returned `employeeId` and `employeeToken` for subsequent tool calls. Employee credentials scope reporting, messages and assignments to the registered identity. Registered employees can send assignments or messages by recipient employee ID. Coordination content stays in MCP and the office timeline shows the event category. `notifications/initialized` returns HTTP 202; streaming, subscriptions and remote access are unavailable in this local service.
+
+A ChatGPT Dot runs remotely. Connecting one requires a separately authorised, securely reachable HTTPS MCP endpoint and authentication supported by that client. The local service does not opt into remote exposure. See the [MCP Streamable HTTP specification](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports).
+
+## Codex project names
+
+Project records may include `codexProjectId`, `codexName` and `grouping` (`codex-name` or `manual`). The read-only desktop catalogue refreshes every five seconds independently of rollout collection. Configured names `<org> -- <project>` create stable organisation/workspace/project-floor groups; other configured names use Default. Direct changes to a project's display name, group or path mappings select a manual override. `PATCH /api/projects/:id` with `{grouping:"codex-name"}` resumes automatic placement on refresh; visibility settings are preserved.
+
+`POST /api/integrations/codex/projects/refresh` triggers an immediate local name refresh. `GET /api/integrations/codex` includes project-catalogue availability/source/count and collection errors. `GET /api/integrations/codex/hooks/preview` returns a read-only hook installation preview, with command paths concealed in privacy mode. Hook application remains an explicit CLI opt-in.
