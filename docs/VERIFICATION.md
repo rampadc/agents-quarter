@@ -68,11 +68,34 @@ All 69 automated tests and the production build passed. Geometry tests cover all
 
 ## Tower view
 
-`npm run build && npx tsx scripts/verify-tower.ts` starts the built app on a temporary database with polling off, a clock fixed at 02:13 and outside requests blocked. It covers the late-shift story in `tests/fixtures/late-shift.ts`, keyboard and pointer travel, search, focus, sixty floors and turning Tower off. `scripts/verify-visitors.ts` does the same for walking, the companion and the lobby, in a full room of sixteen. `scripts/verify-desk.ts` covers the desk inspector, paged history, the last-visit marker and privacy. All data is synthetic. Captures go to `screenshots/`, which Git ignores.
+`npm run build && npx tsx scripts/verify-tower.ts` starts the built app on a temporary database with polling off, a clock fixed at 02:13 and outside requests blocked. It covers the late-shift story in `tests/fixtures/late-shift.ts`, keyboard and pointer travel, search, focus, sixty floors and turning Tower off. `scripts/verify-visitors.ts` does the same for walking, the companion and the lobby, in a full room of sixteen. `scripts/verify-desk.ts` covers the desk inspector, paged history, the last-visit marker and privacy. `scripts/verify-guide.ts` covers the companion's answers and a stand-in model. `scripts/verify-night.ts` covers light, lamps and gestures. `scripts/verify-resilience.ts` covers paging, interrupted walks, reconnection, hiding a floor and planted secrets. All data is synthetic. Captures go to `screenshots/`, which Git ignores.
+
+### Results on 23 December 2026
+
+Run on an Apple M4 Pro with Node.js 22.24.0 and headless Chrome 159. All data was made up. Nothing here was checked against live Codex or Claude Code sessions, or a real model.
+
+| Area | Result | Evidence |
+|---|---|---|
+| Cold start | Pass | `verify-tower.ts`: an empty building invents nobody and sends nothing outside |
+| Midnight | Pass | `verify-tower.ts`, `verify-desk.ts`, `tests/shared-history.test.ts`: a question, a separate completion, and a repeated event counted once |
+| Movement | Pass | `verify-visitors.ts`: 16 chairs, the boards and the lift by pointer, and a sample by keyboard. `verify-resilience.ts`: 17 workers with a family of five, over several pages |
+| Inspection | Pass | `verify-desk.ts` |
+| Companion and cost | Pass with a stand-in model | `tests/guide.test.ts`, `verify-guide.ts` |
+| Isolation | Pass | `verify-resilience.ts`, `tests/guide.test.ts`, `tests/privacy-routing.test.ts` |
+| Reader | Pass | `integrations/codex/codex.test.mjs`, `integrations/claude-code/claude-code.test.mjs`: split, repeated, replaced, damaged and unknown-version records |
+| Redaction | Pass | `verify-resilience.ts` looks for planted secrets in the database files, the socket, the page and the model request |
+| Resilience | Pass | `verify-resilience.ts` |
+| Visual | Pass | Reviewed at 1440×900, 1280×720 and 390×844, by day and by night |
+| Scale | Pass | See below |
+| Rollback | Pass | Turning Tower off restores the room. Seven older browser scripts behave the same as on `main` |
+
+`scripts/measure-tower.ts` opens 60 floors with 16 workers in the room. It drew 62 frames a second on the full floor and with the tower open, and 48 while changing floor four times a second. The slowest frame was 163 ms, when 16 avatars are drawn on arrival. The page held 9.2 MB after a warm-up, 9.9 MB after 30 trips and 10.6 MB after 60. Scene objects, textures, page nodes and listeners did not grow.
+
+Not verified: live sessions, Ollama, LM Studio or llama.cpp, a visible browser window, slower computers, Windows, and sessions left open for hours. `scripts/verify-agent-lifecycle.ts` fails in the same place on `main`. `scripts/verify-observer.ts` and `scripts/verify-game.ts` were not run.
 
 ## Checks before every commit
 
-`npm run check` runs lint, types, module boundaries, unit tests, the dependency audit, the Tower browser check and Semgrep at the same time. CI runs the same command on `dev`, `main` and every pull request.
+`npm run check` runs lint, types, module boundaries, unit tests, the dependency audit, the five Tower browser checks and Semgrep at the same time. CI runs the same command on `dev`, `main` and every pull request.
 
 - `eslint-suppressions.json` counts lint faults that predate the config. New faults fail. After fixing an old one, run `npx eslint . --prune-suppressions`.
 - Files stay under 400 lines, apart from the older ones listed in the suppressions.

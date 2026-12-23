@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { lstat, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile, appendFile } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile, appendFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -91,6 +91,15 @@ test('local Codex rollouts preserve stable identities, settings and parent relat
   assert.equal(events.at(-1).sessionId, ROOT_ID)
   assert.equal(events.at(-1).type, 'task.completed')
   assert.equal(events.filter((event) => event.type === 'agent.stopped').length, 0)
+
+  // The file is replaced by a new one with the same records, a damaged line and one more event.
+  const known = new Set(events.map(({ id }) => id))
+  await writeFile(main + '.new', await readFile(main, 'utf8') + '{"timestamp": broken\n'
+    + record('event_msg', { type: 'task_started', turn_id: CHILD_ID }, 7, '2026-12-04T10:16:00.000Z'))
+  await rename(main + '.new', main)
+  events.length = 0
+  await scanCodexSessions({ ...options, state: finished.state, onEvent })
+  assert.deepEqual(events.filter(({ id }) => !known.has(id)).map(({ type }) => type), ['task.started'])
 })
 
 test('scanner and spool apply both path and session exclusions before saving', async (t) => {
