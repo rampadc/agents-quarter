@@ -1,0 +1,32 @@
+name: Visual feature
+description: Agree on a scene or interaction before expanding it across the app.
+title: "[Visual] "
+body:
+  - type: textarea
+    id: journey
+    attributes:
+      label: User journey
+      description: Where does the user start, what should they notice and what can they do next?
+    validations:
+      required: true
+  - type: textarea
+    id: direction
+    attributes:
+      label: Art direction and references
+      description: Link the reference and identify which details matter. Share only material cleared for this audience.
+    validations:
+      required: true
+  - type: textarea
+    id: slice
+    attributes:
+      label: Playable slice
+      description: Which two treatments will you compare? Which difficult interaction will you demonstrate before expanding the feature?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance and evidence
+      description: Specify synthetic data, observable outcomes, edge cases, target sizes, screenshots and the walkthrough route. See CONTRIBUTING.md for review checkpoints.
+    validations:
+      required: true
