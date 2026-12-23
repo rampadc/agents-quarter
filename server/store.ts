@@ -129,6 +129,8 @@ export class ApiError extends Error {
   }
 }
 
+const historyPage = 100;
+
 export class Store {
   readonly db: Database.Database;
   private readonly exclusionsPath?: string;
@@ -934,16 +936,24 @@ export class Store {
     return worker;
   }
 
-  workerHistory(id: string, preferences = this.preferences()) {
+  /** One page of retained events, newest first. `before` is the last event of the page above. */
+  workerHistory(id: string, preferences = this.preferences(), before?: string) {
     const projects = this.list<Project>("projects");
     const worker = this.visibleWorker(id, projects);
     if (!worker) throw new ApiError(404, "Worker not found.");
     const privateProjects = projects
       .filter((project) => !project.groupId || project.ignored || project.visibility !== "visible")
       .map((project) => project.id);
+    const from = before === undefined ? undefined
+      : this.db.prepare("SELECT occurred_at AS at, rowid AS row FROM events WHERE worker_id = ? AND id = ?")
+        .get(id, before) as { at: string; row: number } | undefined;
+    if (before !== undefined && !from)
+      throw new ApiError(410, "That part of the history is no longer kept. Reopen this worker to see what remains.");
     const rows = this.db.prepare(`SELECT data FROM events WHERE worker_id = ?
       AND (project_id IS NULL OR project_id NOT IN (SELECT value FROM json_each(?)))
-      ORDER BY occurred_at DESC, rowid DESC LIMIT 100`).all(id, JSON.stringify(privateProjects)) as DataRow[];
+      AND (? IS NULL OR (occurred_at, rowid) < (?, ?))
+      ORDER BY occurred_at DESC, rowid DESC LIMIT ${historyPage + 1}`)
+      .all(id, JSON.stringify(privateProjects), from?.at ?? null, from?.at ?? null, from?.row ?? null) as DataRow[];
     const snapshot = this.publicWorker(worker, this.list<Model>("models"), projects, preferences);
     const visibility = new Map<string, boolean>();
     const isVisible = (id: string) => {
@@ -952,7 +962,8 @@ export class Store {
     };
     return {
       worker: { ...snapshot, parentId: worker.parentId && isVisible(worker.parentId) ? worker.parentId : null },
-      events: rows.map((row) => this.publicEvent(JSON.parse(row.data) as EventRecord, preferences, isVisible)),
+      events: rows.slice(0, historyPage).map((row) => this.publicEvent(JSON.parse(row.data) as EventRecord, preferences, isVisible)),
+      more: rows.length > historyPage,
     };
   }
 

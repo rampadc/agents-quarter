@@ -6,9 +6,10 @@ import React, {
 } from "react";
 import type Phaser from "phaser";
 import type { OfficeClient, OfficeWorker } from "./client";
-import type { EventRecord, Project } from "../../server/domain";
+import type { Project } from "../../server/domain";
 import { displayWorkerState } from "./simulation";
-import { stoppedReason, hasUnreadCompletion } from "./worker-details";
+import { DeskInspector } from "./DeskInspector";
+import { hasUnreadCompletion } from "./worker-details";
 import { buildOrganisationTree, isProjectVisible } from "./organisation";
 import { OrganisationTree } from "./OrganisationTree";
 import { setRoomInput } from "./scene-input";
@@ -42,8 +43,6 @@ export function GameMenu({
     [tab, setTab] = useState<Tab>("offices"),
     [editor, setEditor] = useState<Editor | null>(null),
     [inspectId, setInspectId] = useState<string | null>(null),
-    [journal, setJournal] = useState<{worker: OfficeWorker; events: EventRecord[]} | null>(null),
-    [journalError, setJournalError] = useState(""),
     [busy, setBusy] = useState(false),
     [pendingVisibility, setPendingVisibility] = useState<Record<string, Project["visibility"]>>({}),
     [error, setError] = useState(""),
@@ -135,20 +134,6 @@ export function GameMenu({
     }, 5000);
     return () => clearInterval(timer);
   }, [open, client]);
-  useEffect(() => {
-    if (!open || !inspectId) return;
-    let active = true;
-    setJournal(null);
-    setJournalError("");
-    void client.request<{worker: OfficeWorker; events: EventRecord[]}>(`workers/${encodeURIComponent(inspectId)}/history`)
-      .then(async (data) => {
-        if (!active) return;
-        setJournal(data);
-        if (data.worker.provider !== "codex" && data.worker.completion?.unread) await client.mutate(`workers/${encodeURIComponent(inspectId)}/read`, {id: data.worker.completion.id});
-      })
-      .catch((e) => { if (active) setJournalError(e.message); });
-    return () => { active = false; };
-  }, [open, inspectId, client]);
   if (!open) return null;
   const state = live.state,
     config = live.config,
@@ -269,10 +254,7 @@ export function GameMenu({
   const inspected =
     inspectSource?.workers.find((worker) => worker.id === inspectId) ??
     workers.find((worker) => worker.id === inspectId) ??
-    (journal?.worker.id === inspectId ? journal.worker : null);
-  const originalSession = inspected?.type === "subagent"
-    ? inspectSource?.workers.find((worker) => worker.id === inspected.parentId)?.sessionUrl
-    : inspected?.sessionUrl;
+    null;
   const changeVisibility = (projects: Project[], visible: boolean) => {
     const visibility = visible ? "visible" : "hidden";
     const ids = projects.filter((project) => project.visibility !== visibility).map((project) => project.id);
@@ -351,119 +333,20 @@ export function GameMenu({
               </button>
             </div>
           )}
-          {inspectId && !inspected && !editor && <section className="worker-journal"><button onClick={() => setInspectId(null)}>← Back to crew</button><h2>Agent history</h2><p role="status">{journalError || "Loading agent details…"}</p></section>}
-          {inspected && !editor ? (
-            <section className="worker-journal">
-              <button onClick={() => setInspectId(null)}>← Back to crew</button>
-              <h2>{inspected.name}</h2>
-              <p className="menu-note">
-                {inspected.provenance} provider metadata ·{" "}
-                {Math.round(inspected.confidence * 100)}% confidence
-              </p>
-              <dl className="capabilities">
-                {[
-                  ["Activity", displayWorkerState(inspected)],
-                  ...(stoppedReason(inspected.status) ? [["Stopped reason", stoppedReason(inspected.status)]] : []),
-                  [
-                    "Chat title",
-                    privacy
-                      ? "Concealed in privacy mode"
-                      : (inspected.sessionTitle ?? "Not exposed"),
-                  ],
-                  [
-                    "Task",
-                    privacy
-                      ? "Concealed in privacy mode"
-                      : inspected.task || inspected.sessionTitle ||
-                        "Current task title not exposed by Codex",
-                  ],
-                  ["Project", projectName(inspected.projectId)],
-                  ["Provider", inspected.provider],
-                  ["Model", inspected.model ?? "Not exposed"],
-                  ["Reasoning", inspected.reasoning ?? "Not exposed"],
-                  [
-                    "Worker type",
-                    inspected.type === "contractor"
-                      ? "Codex session"
-                      : inspected.type === "subagent"
-                        ? "Subagent"
-                        : "Persistent assistant",
-                  ],
-                  [
-                    "Last seen",
-                    new Date(inspected.lastObservedAt).toLocaleString(),
-                  ],
-                  [
-                    "In state since",
-                    new Date(inspected.since).toLocaleString(),
-                  ],
-                  [
-                    "Parent",
-                    inspectSource?.workers.find(
-                      (w) => w.id === inspected.parentId,
-                    )?.name ||
-                      (inspected.parentId
-                        ? "Parent is outside this visible scope"
-                        : "Independent session"),
-                  ],
-                ].map(([name, value]) => (
-                  <React.Fragment key={name}>
-                    <dt>{name}</dt>
-                    <dd>{value}</dd>
-                  </React.Fragment>
-                ))}
-              </dl>
-              {originalSession && !privacy && (
-                <a
-                  className="menu-button"
-                  href={originalSession}
-                  rel="noreferrer"
-                  target="_blank"
-                >
-                  {inspected.type === "subagent" ? "Open parent chat ↗" : "Open original session ↗"}
-                </a>
-              )}
-              {inspected.attention && <section className="worker-notice attention-notice">
-                <h3>? Awaiting action</h3>
-                <p>{inspected.attention.message || "Codex reports that human action is needed, but has not exposed the request details."}</p>
-                {inspected.attention.tool && <small>Tool · {inspected.attention.tool}</small>}
-                <p className="menu-note">Respond in the original Codex chat.</p>
-              </section>}
-              {inspected.completion && <section className="worker-notice completion-notice">
-                <h3>{inspected.completion.current === false ? "Previous completed task" : "! Work completed"}</h3>
-                {inspected.completion.current === false && <p className="menu-note">This conversation has continued with newer work. The update below belongs to an earlier task.</p>}
-                {inspected.provider === "codex" && hasUnreadCompletion(inspected) && <p className="menu-note">{inspected.type === "subagent" ? "This subagent has no separate chat to read. Dismiss its update here, or read the completed parent chat." : "Packed up and waiting. This agent leaves after you read the chat in Codex."}</p>}
-                <p>{inspected.completion.message || (inspected.type === "subagent" ? "This subagent has finished." : "This agent has finished. Open the original Codex chat to read the full response.")}</p>
-                {inspected.type === "subagent" && hasUnreadCompletion(inspected) && <button disabled={busy} onClick={() => run(async () => {
-                  await client.mutate(`workers/${encodeURIComponent(inspected.id)}/read`, {id: inspected.completion!.id});
-                  setJournal(await client.request(`workers/${encodeURIComponent(inspected.id)}/history`));
-                })}>Dismiss subagent update</button>}
-              </section>}
-              <h3>Delegated workers</h3>
-              {inspectSource?.workers
-                .filter((w) => w.parentId === inspected.id)
-                .map((w) => (
-                  <button key={w.id} onClick={() => setInspectId(w.id)}>
-                    {w.name} · {displayWorkerState(w)}
-                  </button>
-                ))}
-              <h3>Recent event history</h3>
-              {journalError && <p role="alert">Could not load history: {journalError}</p>}
-              {!journal && !journalError && <p role="status">Loading history…</p>}
-              {journal && journal.events.length === 0 && <p className="menu-empty">No retained events for this agent. New activity will appear here.</p>}
-              <ol className="event-journal">
-                {(journal?.events ?? inspectSource?.events ?? [])
-                  .filter((e) => e.workerId === inspected.id)
-                  .slice(0, 100)
-                  .map((e) => (
-                    <li key={e.id}>
-                      <time>{new Date(e.occurredAt).toLocaleString()}</time>
-                      <b>{e.type.replaceAll(".", " ")}</b>
-                      <small>{eventDescription(e)}</small>
-                    </li>
-                  ))}
-              </ol>
-            </section>
+          {inspectId && !editor ? (
+            <DeskInspector
+              key={`${inspectId} ${privacy}`}
+              client={client}
+              workerId={inspectId}
+              live={inspected}
+              source={inspectSource}
+              connected={live.connected}
+              privacy={privacy}
+              mode={inspectSource?.preferences.mode ?? "real"}
+              projectName={projectName}
+              onBack={() => setInspectId(null)}
+              onInspect={setInspectId}
+            />
           ) : editor ? (
             <form
               className="game-editor"
@@ -1415,11 +1298,4 @@ function ObservedModels({ workers }: { workers: OfficeWorker[] }) {
       )}
     </section>
   );
-}
-
-function eventDescription(event: EventRecord) {
-  const payload = event.payload;
-  return [payload.task, payload.message, payload.status, payload.tool, payload.model, payload.reasoning]
-    .filter((value): value is string => typeof value === "string" && value.length > 0)
-    .join(" · ") || "Observed by " + event.provider;
 }

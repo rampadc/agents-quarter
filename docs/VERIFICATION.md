@@ -68,7 +68,7 @@ All 69 automated tests and the production build passed. Geometry tests cover all
 
 ## Tower view
 
-`npm run build && npx tsx scripts/verify-tower.ts` starts the built app on a temporary database with polling off, a clock fixed at 02:13 and outside requests blocked. It covers the late-shift story in `tests/fixtures/late-shift.ts`, keyboard and pointer travel, search, focus, sixty floors and turning Tower off. `scripts/verify-visitors.ts` does the same for walking, the companion and the lobby, in a full room of sixteen. All data is synthetic. Captures go to `screenshots/`, which Git ignores.
+`npm run build && npx tsx scripts/verify-tower.ts` starts the built app on a temporary database with polling off, a clock fixed at 02:13 and outside requests blocked. It covers the late-shift story in `tests/fixtures/late-shift.ts`, keyboard and pointer travel, search, focus, sixty floors and turning Tower off. `scripts/verify-visitors.ts` does the same for walking, the companion and the lobby, in a full room of sixteen. `scripts/verify-desk.ts` covers the desk inspector, paged history, the last-visit marker and privacy. All data is synthetic. Captures go to `screenshots/`, which Git ignores.
 
 ## Checks before every commit
 

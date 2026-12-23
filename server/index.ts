@@ -408,13 +408,14 @@ export async function createApplication(
         (request.query as { includeHidden?: string }).includeHidden === "true",
       ).workers,
   );
-  application.get<{ Params: { id: string }; Querystring: { mode?: string } }>(
+  application.get<{ Params: { id: string }; Querystring: { mode?: string; before?: string } }>(
     "/api/workers/:id/history",
     (request) => {
       const preferences = store.preferences();
       const mode = modes.optional().parse(request.query.mode) ?? preferences.mode;
       const workerId = id.parse(request.params.id);
-      return mode === "demo" ? demo.workerHistory(workerId, preferences) : store.workerHistory(workerId, preferences);
+      const before = id.optional().parse(request.query.before);
+      return mode === "demo" ? demo.workerHistory(workerId, preferences, before) : store.workerHistory(workerId, preferences, before);
     },
   );
   application.post<{ Params: { id: string }; Querystring: { mode?: string } }>(

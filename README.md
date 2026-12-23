@@ -19,6 +19,10 @@ To see every floor at once, turn on **Office menu → Settings → Tower view** 
 
 Tower view also lets you walk. You and a companion step out of the lift on each floor. Click the floor or hold `W` `A` `S` `D` to move, and press `Enter` to look at the nearest worker or take the lift. **Walk here** on a worker's card takes you to their desk. `C` sends your companion off or calls them back. `Page Down` from the lowest floor leads to the lobby.
 
+### Read a desk
+
+Open **History** on a worker's card to see what is known about them, how long ago it was observed, and what the source did not report. New events since your last visit are marked. Your place is kept in this browser only. Opening a worker never marks anything as read. Finished work from sources other than Codex now waits until you press **Dismiss update**.
+
 For a production build, run `npm run build` and `npm start`, then open [port 4310](http://127.0.0.1:4310).
 
 ## Local data

@@ -173,6 +173,21 @@ test('SQLite snapshots, privacy and preferences survive event retention and rest
   } finally { store.close(); rmSync(directory, { recursive: true, force: true }); }
 });
 
+test('worker history is paged without gaps or repeats, and says when a page is no longer kept', () => {
+  const store = new Store();
+  try {
+    workspace(store);
+    const [{ workerId }] = store.insertEvents(Array.from({ length: 205 }, (_, i) =>
+      // Every fourth event shares its instant with the one before.
+      event(`e${i}`, 'tool.started', i % 4 === 3 ? i - 1 : i, { projectId: 'project', turnId: 'turn' })));
+    const pages = [store.workerHistory(workerId!)];
+    while (pages.at(-1)!.more) pages.push(store.workerHistory(workerId!, undefined, pages.at(-1)!.events.at(-1)!.id));
+    assert.deepEqual(pages.map(({ events }) => events.length), [100, 100, 5]);
+    assert.equal(new Set(pages.flatMap(({ events }) => events.map(({ id }) => id))).size, 205);
+    assert.throws(() => store.workerHistory(workerId!, undefined, 'gone'), /no longer kept/);
+  } finally { store.close(); }
+});
+
 test('worker history, action notices and completion acknowledgements follow visibility and privacy', () => {
   const store = new Store();
   try {

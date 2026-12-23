@@ -14,7 +14,7 @@ const crew = {
 } as const;
 type Name = keyof typeof crew;
 
-function shiftEvent(id: string, time: string, name: Name, type: Event["type"], extra: Partial<Event> = {}) {
+export function shiftEvent(id: string, time: string, name: Name, type: Event["type"], extra: Partial<Event> = {}) {
   const member = crew[name];
   return eventSchema.parse({
     id, type, version: 1, provider: member.provider, instanceId: "fixture",

@@ -12,8 +12,10 @@ dependencies() { npm audit --audit-level=high; }
 browser() {
   npx --no-install vite build || return 1
   npx --no-install tsx scripts/verify-tower.ts & tower=$!
+  npx --no-install tsx scripts/verify-desk.ts & desk=$!
   npx --no-install tsx scripts/verify-visitors.ts; visitors=$?
-  wait $tower && [ $visitors = 0 ]
+  wait $tower; tower=$?
+  wait $desk && [ $tower = 0 ] && [ $visitors = 0 ]
 }
 # The excluded rule flags `FAIL ${name}` in our own check scripts.
 security() {

@@ -629,10 +629,10 @@ export class HudScene extends Phaser.Scene {
     const metadata = [
       source?.projectName ? `Project · ${source.projectName}` : "Project · Unassigned",
       stoppedReason(source?.status),
-      source?.model ? `Model · ${source.model}` : "Model not exposed by Codex",
+      source?.model ? `Model · ${source.model}` : "Model not reported",
       source?.reasoning
         ? `Reasoning · ${source.reasoning}`
-        : "Reasoning setting not exposed by Codex",
+        : "Reasoning not reported",
       source?.parentId
         ? `Parent · ${parent?.name || "Session outside this visible project"}`
         : "",
@@ -684,7 +684,7 @@ export class HudScene extends Phaser.Scene {
   private setTask(task: string) {
     const label = this.workerTask;
     if (!label) return;
-    const content = task || "Codex has not exposed a task or chat title";
+    const content = task || "No task or chat title reported";
     if (this.lastTask === content) return;
     this.lastTask = content;
     const lines = label.getWrappedText(content);
