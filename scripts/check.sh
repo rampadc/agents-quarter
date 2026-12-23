@@ -9,7 +9,12 @@ types() { npx --no-install tsc --noEmit; }
 boundaries() { npx --no-install depcruise --config .dependency-cruiser.js src server integrations; }
 tests() { npm test --silent; }
 dependencies() { npm audit --audit-level=high; }
-browser() { npx --no-install vite build && npx --no-install tsx scripts/verify-tower.ts; }
+browser() {
+  npx --no-install vite build || return 1
+  npx --no-install tsx scripts/verify-tower.ts & tower=$!
+  npx --no-install tsx scripts/verify-visitors.ts; visitors=$?
+  wait $tower && [ $visitors = 0 ]
+}
 # The excluded rule flags `FAIL ${name}` in our own check scripts.
 security() {
   semgrep scan --quiet --error --metrics=off --config p/default --config p/gitleaks \

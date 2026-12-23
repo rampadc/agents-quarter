@@ -21,9 +21,9 @@ export default {
       name: "rules-stay-pure",
       comment: "These hold the rules that tests rely on. They never load the renderer, React or a view.",
       severity: "error",
-      from: { path: "^src/(navigation|game/(organisation|simulation|tower|worker-details|world-layout))\\.ts$" },
+      from: { path: "^src/(navigation|game/(organisation|simulation|tower|walk|worker-details|world-layout))\\.ts$" },
       to: {
-        pathNot: "^src/(navigation|game/(organisation|simulation|tower|worker-details|world-layout))\\.ts$",
+        pathNot: "^src/(navigation|game/(organisation|simulation|tower|walk|worker-details|world-layout))\\.ts$",
         dependencyTypesNot: ["type-only"],
       },
     },

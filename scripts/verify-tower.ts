@@ -1,66 +1,13 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { mock } from "node:test";
-import { chromium } from "playwright";
 import { projectSchema } from "../server/domain";
-import { createApplication } from "../server/index";
-import { clockAt, lateShift, openLateShift, shiftStart } from "../tests/fixtures/late-shift";
+import { openOffice } from "./support/office";
 
-// Runs the built app on synthetic data in a temporary directory. Run `npm run build` first.
-assert.ok(existsSync("dist/index.html"), "Run npm run build first.");
-const dataDirectory = mkdtempSync(join(tmpdir(), "quarter-tower-"));
-mock.timers.enable({ apis: ["Date"], now: shiftStart });
-const { application, store } = await createApplication({ dataDirectory, port: 0, providerPolling: false });
-await application.listen({ host: "127.0.0.1", port: 0 });
-const base = application.listeningOrigin;
-const bundled = chromium.executablePath();
-const browser = await chromium.launch({
-  executablePath: process.env.AGENT_QUARTER_CHROME ??
-    (existsSync(bundled) ? bundled : "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"),
-});
-const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, timezoneId: "Asia/Seoul", locale: "en-AU" });
-page.setDefaultTimeout(8000);
-const errors: string[] = [];
-const outside: string[] = [];
-page.on("pageerror", (error) => errors.push(error.message));
-page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
-await page.route((url) => url.origin !== base && !/^(data|blob):/.test(url.protocol), (route) => {
-  outside.push(route.request().url());
-  return route.abort();
-});
-mkdirSync("screenshots", { recursive: true });
-
+const { page, store, room, place, pressInRoom, openPage, startShift, check, checkQuiet, close } = await openOffice("tower");
 const tower = page.getByRole("dialog", { name: "Tower" });
 const floors = tower.getByRole("listbox");
 const chosen = () => floors.locator("[aria-selected=true]").getAttribute("aria-label");
-const room = () => page.evaluate(() => (window as any).__quarter.scene.getScene("office").snapshot());
-/** Lets a frame pass. Phaser rereads every key pressed within one frame, which no person can trigger. */
-async function pressInRoom(key: string) {
-  await page.keyboard.press(key);
-  await page.waitForTimeout(200);
-}
-const place = () => page.evaluate(() => (window as any).__quarterClient.getSnapshot().selectedProjectId);
-async function openPage() {
-  await page.goto(base);
-  await page.waitForFunction(() => (window as any).__quarterClient?.getSnapshot().state &&
-    (window as any).__quarter.scene.isActive("hud"));
-}
-let failures = 0;
-async function check(name: string, run: () => Promise<void>) {
-  try {
-    await run();
-    console.log("PASS " + name);
-  } catch (error) {
-    failures++;
-    console.log("FAIL " + name + "\n" + (error as Error).message);
-    await page.screenshot({ path: `screenshots/tower-failure-${failures}.png` });
-  }
-}
 
 try {
-  await page.clock.setFixedTime(clockAt("02:13"));
   await openPage();
   await check("Tower is off until chosen in Settings", async () => {
     await pressInRoom("t");
@@ -84,9 +31,7 @@ try {
     assert.equal(await tower.count(), 0);
   });
 
-  openLateShift(store);
-  mock.timers.setTime(clockAt("02:13"));
-  store.insertEvents(lateShift);
+  startShift();
   await openPage();
   await check("At 02:13 the tower shows a question, a completion and one other working floor", async () => {
     await page.keyboard.press("t");
@@ -197,14 +142,7 @@ try {
     await pressInRoom("e");
     assert.equal(await page.evaluate(() => (window as any).__quarter.scene.getScene("hud").elevatorOpen), true);
   });
-  await check("No browser errors and no outside requests", async () => {
-    assert.deepEqual(errors, []);
-    assert.deepEqual(outside, []);
-  });
+  await check("No browser errors and no outside requests", checkQuiet);
 } finally {
-  await browser.close();
-  await application.close();
-  mock.timers.reset();
-  rmSync(dataDirectory, { recursive: true, force: true });
+  await close();
 }
-if (failures) process.exitCode = 1;

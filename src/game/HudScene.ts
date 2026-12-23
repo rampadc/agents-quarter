@@ -48,6 +48,7 @@ export class HudScene extends Phaser.Scene {
   private ui!: Phaser.GameObjects.Container;
   private tooltip?: Phaser.GameObjects.Text;
   private currentHint = "";
+  private prompt = "";
   private lastSecond = -1;
   private lastTask = "";
   private workerTask?: Phaser.GameObjects.Text;
@@ -78,6 +79,7 @@ export class HudScene extends Phaser.Scene {
     this.scale.on("resize", this.rebuild, this);
     this.game.events.on("room-select", this.onSelect, this);
     this.game.events.on("room-hover", this.onHover, this);
+    this.game.events.on("room-prompt", this.onPrompt, this);
     this.game.events.on("room-change", this.onChange, this);
     this.game.events.on("room-control", this.onControl, this);
     this.events.once("shutdown", () => {
@@ -87,6 +89,7 @@ export class HudScene extends Phaser.Scene {
       this.scale.off("resize", this.rebuild, this);
       this.game.events.off("room-select", this.onSelect, this);
       this.game.events.off("room-hover", this.onHover, this);
+      this.game.events.off("room-prompt", this.onPrompt, this);
       this.game.events.off("room-change", this.onChange, this);
       this.game.events.off("room-control", this.onControl, this);
     });
@@ -105,6 +108,11 @@ export class HudScene extends Phaser.Scene {
   private onHover(name: string) {
     this.currentHint = name ? `Select ${name}` : "";
     this.tooltip?.setText(this.currentHint || this.hint());
+  }
+
+  private onPrompt(prompt: string) {
+    this.prompt = prompt;
+    if (!this.currentHint) this.tooltip?.setText(this.hint());
   }
 
   private onChange() {
@@ -192,7 +200,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   private hint() {
-    return `Drag to pan · Scroll to zoom · ${Math.round(this.world.userZoom * 100)}%`;
+    return this.prompt || `Drag to pan · Scroll to zoom · ${Math.round(this.world.userZoom * 100)}%`;
   }
 
   private panel(x: number, y: number, w: number, h: number, light = false) {
@@ -652,6 +660,8 @@ export class HudScene extends Phaser.Scene {
       source?.attention ? "View request" : source?.completion && source.completion.current !== false ? "Read update" : "History",
       "menu",
     );
+    if (this.navigation.towerEnabled)
+      this.button(x + 172, y + panelHeight - 56, 148, `walk:${worker.id}`, "Walk here", "eye");
     metadata.forEach((line, i) => {
       this.fitLabel(
         this.label(x + 17, y + 121 + i * 19, "", 13, C.inkMuted),
@@ -835,7 +845,7 @@ export class HudScene extends Phaser.Scene {
 
   private helpPanel(real: boolean) {
     const width = Math.min(390, this.scale.width - 24);
-    const height = this.navigation.towerEnabled ? 304 : 278;
+    const height = this.navigation.towerEnabled ? 356 : 278;
     const x = Math.round((this.scale.width - width) / 2);
     const y = Math.round((this.scale.height - height) / 2);
     this.panel(x, y, width, height, true);
@@ -851,7 +861,7 @@ export class HudScene extends Phaser.Scene {
         "H to show or hide the HUD",
         "Space pauses motion, not agents",
         "E opens the elevator · PgUp / PgDn changes project",
-        ...(this.navigation.towerEnabled ? ["T opens the tower"] : []),
+        ...(this.navigation.towerEnabled ? ["T opens the tower", "W A S D or a click walks · Enter looks", "C sends your companion off or calls them back"] : []),
       ].join("\n"),
       14,
       C.ink,

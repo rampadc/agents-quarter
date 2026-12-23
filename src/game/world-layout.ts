@@ -60,6 +60,19 @@ export function roomNavigation(width: number): OfficeLayout {
 }
 export const roomLayout = roomNavigation(roomWidth);
 
+/** The room as someone on foot meets it. Only furniture that is drawn is in the way. */
+export function walkingMap(width: number, islands: readonly Point[], chairs: readonly Point[]) {
+  return {
+    width,
+    height: roomHeight,
+    blocked: new Set([
+      ...fixedFurnishings.filter(({ x }) => x < width),
+      ...islands.flatMap(({ x, y }) => workstationFootprint({ x: x - workstationWidth / 2, y: y - 1 })),
+      ...chairs,
+    ].map(key)),
+  };
+}
+
 type RoomGroup = Pick<
   Group,
   "id" | "name" | "kind" | "parentId" | "order" | "theme"

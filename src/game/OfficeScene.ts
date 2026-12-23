@@ -14,6 +14,7 @@ import {
   type AvatarId,
   type PreviewWorker,
 } from "./simulation";
+import { Visitors } from "./visitors";
 import {
   fixedFurnishings,
   observedConversations,
@@ -23,6 +24,7 @@ import {
   roomNavigation,
   roomWidthFor,
   RoomSeats,
+  walkingMap,
   type OfficeState,
   type ScopedWorker,
   type SeatFacing,
@@ -223,6 +225,7 @@ export class OfficeScene extends Phaser.Scene {
   private catalogueTextures = new Set<string>();
   private nextArrival = 0;
   private roomSignature = "";
+  private visitors!: Visitors;
   private dragStart?: { x: number; y: number; sx: number; sy: number };
   constructor() {
     super("office");
@@ -273,7 +276,9 @@ export class OfficeScene extends Phaser.Scene {
       c.scrollX = this.dragStart.sx - (p.x - this.dragStart.x) / c.zoom;
       c.scrollY = this.dragStart.sy - (p.y - this.dragStart.y) / c.zoom;
     });
-    this.input.on("pointerup", () => {
+    this.visitors = new Visitors(this);
+    this.input.on("pointerup", (p: Phaser.Input.Pointer, under: unknown[]) => {
+      if (!under.length && this.dragStart && this.isClick()) this.visitors.walkTo({ x: p.worldX, y: p.worldY });
       this.time.delayedCall(1, () => (this.dragStart = undefined));
     });
     this.input.on(
@@ -285,6 +290,7 @@ export class OfficeScene extends Phaser.Scene {
     this.game.events.on("office-state", this.onOfficeState, this);
     this.game.events.on("office-connection", this.setConnection, this);
     this.game.events.on("office-focus", this.focusWorker, this);
+    this.game.events.on("office-navigation", this.onNavigation, this);
     this.scale.on("resize", this.fit, this);
     this.fit();
     this.scene.launch("hud");
@@ -321,6 +327,7 @@ export class OfficeScene extends Phaser.Scene {
       this.game.events.off("office-state", this.onOfficeState, this);
       this.game.events.off("office-connection", this.setConnection, this);
       this.game.events.off("office-focus", this.focusWorker, this);
+      this.game.events.off("office-navigation", this.onNavigation, this);
       this.scale.off("resize", this.fit, this);
     });
     this.game.events.emit("office-ready");
@@ -341,7 +348,7 @@ export class OfficeScene extends Phaser.Scene {
     const actors = [...this.actors.values()];
     const width = roomWidthFor(
       actors.map(({ reservation }) => reservation.index),
-      actors.flatMap(({ movement }) => [movement.position, ...movement.path]),
+      [...actors.flatMap(({ movement }) => [movement.position, ...movement.path]), ...this.visitors.footprint],
     );
     if (width === this.extent && animate) return;
     const oldWidth = this.extent;
@@ -568,7 +575,10 @@ export class OfficeScene extends Phaser.Scene {
       }
     }
     worker.portraitKey = `${prefix}-idle-0`;
-    if (catalogue) return;
+    if (!catalogue) this.createAvatarAnimations(prefix);
+  }
+
+  private createAvatarAnimations(prefix: string) {
     for (const { pose, texture } of avatarPoses) {
       const key = `${prefix}-${texture}`;
       if (this.anims.exists(key)) continue;
@@ -809,6 +819,39 @@ export class OfficeScene extends Phaser.Scene {
     const reservation = this.seats.get(id);
     if (reservation) this.showPage(reservation.page);
     this.select(id);
+    this.visitors.walkToWorker(id);
+  }
+
+  private onNavigation({ towerEnabled }: { towerEnabled: boolean }) {
+    this.visitors.setEnabled(towerEnabled);
+  }
+
+  /** Moves the visitors' walls to match the furniture on this page. */
+  private arrangeVisitors() {
+    const stations = [...this.desks.values()];
+    this.visitors.arrange(
+      JSON.stringify([this.roomScopeId, this.selectedProjectId, this.roomPage]),
+      walkingMap(
+        this.extent,
+        stations.map(({ origin }) => origin),
+        stations.flatMap(({ seats }) => [...seats.values()].map(({ actor }) => actor.reservation.desk.seat)),
+      ),
+    );
+  }
+
+  get calm() {
+    return this.reducedMotion;
+  }
+  depthAt(point: Point) {
+    return groundDepth(point);
+  }
+  dress(name: string, avatar: AvatarId, clothes: number) {
+    const prefix = `visitor-${name}`;
+    if (!this.textures.exists(`${prefix}-idle-0`)) {
+      this.createAvatarTextures(prefix, avatar, [skinColors[2], hairColors[1], clothes], [], 0, false);
+      this.createAvatarAnimations(prefix);
+    }
+    return prefix;
   }
 
   private syncPage(arrivals = new Set<string>(), animateRoom = true) {
@@ -888,6 +931,7 @@ export class OfficeScene extends Phaser.Scene {
     this.refreshFloor(animateRoom);
     this.routeActors();
     this.refreshDesks();
+    this.arrangeVisitors();
     if (this.selected && !this.sprites.has(this.selected)) this.select(null);
     this.notifyRoom();
     this.clearUnusedAvatars();
@@ -1071,6 +1115,7 @@ export class OfficeScene extends Phaser.Scene {
         .setPosition(Math.round(p.x - 9), Math.round(p.y - 68));
     }
     this.updateDesks();
+    this.visitors.update(Math.min(delta / 1000, 0.1));
     if (this.game.registry.get("office-noise")) {
       const audibleWorkers = this.workers.filter((worker) => this.sprites.get(worker.id)?.visible && !exited.includes(worker.id));
       const talkingIds = new Set(audibleWorkers.filter((worker) => this.speechBubbles.get(worker.id)?.visible).map((worker) => worker.id));
@@ -1212,6 +1257,7 @@ export class OfficeScene extends Phaser.Scene {
       zoom: this.userZoom,
       selected: this.selected,
       elapsed: this.elapsed,
+      visitors: this.visitors.snapshot(),
     };
   }
 }
