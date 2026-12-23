@@ -160,6 +160,7 @@ type RoomSnapshot = {
   state: OfficeState;
   scopeId: string | null;
   projectId?: string | null;
+  lobby?: boolean;
   connection?: boolean;
 };
 type Actor = {
@@ -719,10 +720,12 @@ export class OfficeScene extends Phaser.Scene {
     state,
     scopeId,
     projectId = null,
+    lobby = false,
     connection = true,
   }: RoomSnapshot) {
     this.connection = connection;
-    this.applyOffice(state, scopeId, projectId);
+    if (lobby) this.applyOffice(state, null, null, true);
+    else this.applyOffice(state, scopeId, projectId);
   }
 
   private setConnection(connected: boolean) {
@@ -734,6 +737,7 @@ export class OfficeScene extends Phaser.Scene {
     state: OfficeState,
     scopeId: string | null,
     projectId: string | null = null,
+    lobby = false,
   ) {
     const previous = this.observation;
     this.observation = state;
@@ -744,6 +748,7 @@ export class OfficeScene extends Phaser.Scene {
         ...state,
         preferences: { ...state.preferences, soloProjectId: projectId },
       };
+    if (lobby) state = { ...state, workers: [] };
     const mode = state.preferences?.mode ?? state.mode ?? "real";
     const sameMode = this.live && mode === this.mode;
     let room = resolveRoom(state, scopeId);
@@ -759,7 +764,7 @@ export class OfficeScene extends Phaser.Scene {
     this.live = true;
     this.mode = mode;
     this.ambient = state.preferences?.ambient !== false && !this.reducedMotion;
-    this.roomName = room.name;
+    this.roomName = lobby ? "Lobby" : room.name;
     this.theme = room.theme;
     this.roomScopeId = room.id;
     this.records = new Map(room.workers.map((worker) => [worker.id, worker]));

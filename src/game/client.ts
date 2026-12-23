@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import { buildOrganisationTree, isProjectVisible } from "./organisation";
-import { buildTower } from "./tower";
+import { buildTower, whoNeedsMe } from "./tower";
 import type {
   Appearance,
   EventRecord,
@@ -49,6 +49,8 @@ export type ClientSnapshot = {
   scopeId: string | null;
   selectedProjectId: string | null;
   towerEnabled: boolean;
+  /** On the ground floor, where nobody works. selectedProjectId keeps the last floor. */
+  inLobby: boolean;
   error: string | null;
 };
 const towerKey = "quarter-tower-view";
@@ -74,6 +76,7 @@ export class OfficeClient {
     scopeId: null,
     selectedProjectId: null,
     towerEnabled: readTowerEnabled(),
+    inLobby: false,
     error: null,
   };
   private listeners = new Set<() => void>();
@@ -111,6 +114,7 @@ export class OfficeClient {
         state: this.snapshot.state,
         scopeId: this.snapshot.scopeId,
         projectId: this.snapshot.selectedProjectId,
+        lobby: this.snapshot.inLobby,
         connection: this.snapshot.connected,
       });
     this.game.events.emit("office-connection", this.snapshot.connected);
@@ -123,8 +127,9 @@ export class OfficeClient {
       const office = tree.find((o) =>
         o.projects.some((p) => p.id === selected?.id),
       );
+      const tower = buildTower(state);
       this.game.events.emit("office-navigation", {
-        offices: buildTower(state).map((building) => ({
+        offices: tower.map((building) => ({
           id: building.id,
           name: building.name,
           projects: building.storeys.map((storey) => ({
@@ -139,6 +144,7 @@ export class OfficeClient {
         currentOfficeId: office?.id ?? null,
         privacyMode: state.preferences.privacyMode,
         towerEnabled: this.snapshot.towerEnabled,
+        lobby: this.snapshot.inLobby ? { waiting: whoNeedsMe(tower, state.workers).length } : null,
       });
     }
   }
@@ -257,6 +263,7 @@ export class OfficeClient {
     this.trip++;
     this.publish({
       scopeId: id,
+      inLobby: false,
       selectedProjectId:
         this.snapshot.state?.projects.find(
           (p) => p.groupId === id && isProjectVisible(p),
@@ -278,8 +285,15 @@ export class OfficeClient {
     try {
       localStorage.setItem(towerKey, towerEnabled ? "on" : "off");
     } catch {}
-    this.publish({ towerEnabled });
+    this.publish({ towerEnabled, inLobby: this.snapshot.inLobby && towerEnabled });
     this.emit();
+  }
+  enterLobby() {
+    if (!this.snapshot.towerEnabled) return;
+    this.trip++;
+    this.publish({ inLobby: true });
+    this.emit();
+    this.game.events.emit("room-control", "menu-close");
   }
   /** Resolves false when a later floor choice overtook this one. */
   async enterProject(id: string): Promise<boolean> {
@@ -301,7 +315,7 @@ export class OfficeClient {
         "PATCH",
       );
     if (trip !== this.trip) return false;
-    this.publish({ scopeId: project.groupId, selectedProjectId: id });
+    this.publish({ scopeId: project.groupId, selectedProjectId: id, inLobby: false });
     try {
       localStorage.setItem("quarter-selected-project", id);
     } catch {}
@@ -332,6 +346,7 @@ export class OfficeClient {
     this.publish({ error: null });
   }
   private control = (key: string) => {
+    if (key === "lobby") this.enterLobby();
     if (key.startsWith("project:"))
       void this.enterProject(key.slice(8)).catch((e) =>
         this.publish({ error: e.message }),

@@ -179,7 +179,7 @@ export function TowerView({ game, client }: { game: Phaser.Game; client: OfficeC
                 label={`Floors in ${building.name}`}
                 storeys={storeys}
                 selected={selected}
-                hereId={live.selectedProjectId}
+                hereId={live.inLobby ? null : live.selectedProjectId}
                 filtered={filtered}
                 onSelect={(storey) => setStoreyId(storey.id)}
                 onEnter={(storey) => void enter(storey)}
@@ -188,6 +188,16 @@ export function TowerView({ game, client }: { game: Phaser.Game; client: OfficeC
             ) : (
               <p className="tower-none" role="status">No floor or worker matches “{query}”.</p>
             )}
+            <button
+              className="tower-lobby"
+              onClick={() => {
+                client.enterLobby();
+                setOpen(false);
+              }}
+            >
+              <span className="tower-level">G</span> Lobby
+              {live.inLobby && <small>You are here</small>}
+            </button>
           </section>
           <aside>
             {waiting.length > 0 && (

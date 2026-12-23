@@ -6,7 +6,7 @@ import { clockAt } from "../tests/fixtures/late-shift";
 import { visitorRoom } from "../tests/support/walk-score";
 import { openOffice } from "./support/office";
 
-const { page, store, room, pressInRoom, openPage, startShift, check, checkQuiet, close } = await openOffice("visitors");
+const { page, store, room, place, pressInRoom, openPage, startShift, check, checkQuiet, close } = await openOffice("visitors");
 const lift = { x: 0, y: 9 };
 const gap = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const pair = async () => (await room()).visitors;
@@ -147,9 +147,30 @@ try {
     await page.waitForTimeout(300);
     assert.deepEqual((await pair()).visitor, before);
   });
+  await check("The companion rides to the lobby and back, and nobody works there", async () => {
+    await pressInRoom("t");
+    await page.getByRole("dialog", { name: "Tower" }).getByRole("button", { name: "Lobby" }).click();
+    await page.waitForTimeout(500);
+    const lobby = await room();
+    assert.deepEqual([lobby.roomName, lobby.roomPopulation, lobby.workers.length], ["Lobby", 0, 0]);
+    assert.ok(gap(lobby.visitors.visitor, lift) < 0.1 && lobby.visitors.following);
+    await page.screenshot({ path: "screenshots/visitors-lobby-1440x900.png" });
+    await pressInRoom("PageUp");
+    assert.equal(await place(), "relay");
+    assert.ok(gap((await pair()).visitor, lift) < 0.1);
+    await pressInRoom("PageDown");
+    assert.equal((await room()).roomName, "Lobby");
+    await clickTile({ x: 2, y: 10 });
+    await settled();
+    await page.evaluate(() => (window as any).__quarterClient.refresh());
+    await page.waitForTimeout(200);
+    assert.equal((await room()).roomName, "Lobby");
+    assert.ok(gap((await pair()).visitor, { x: 2, y: 10 }) < 0.3);
+  });
   await check("Turning Tower off sends the visitors away and frees the room", async () => {
     await page.evaluate(() => (window as any).__quarterClient.setTowerEnabled(false));
     assert.equal(await pair(), null);
+    assert.notEqual((await room()).roomName, "Lobby");
     await pressInRoom("Enter");
     assert.equal((await room()).selected, null);
   });

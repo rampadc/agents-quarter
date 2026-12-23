@@ -13,6 +13,8 @@ type Navigation = {
   currentOfficeId: string | null;
   privacyMode: boolean;
   towerEnabled: boolean;
+  /** Set on the ground floor, with how many people are waiting anywhere in the building. */
+  lobby: { waiting: number } | null;
 };
 
 const C = {
@@ -58,6 +60,7 @@ export class HudScene extends Phaser.Scene {
     currentOfficeId: null,
     privacyMode: false,
     towerEnabled: false,
+    lobby: null,
   };
   private elevatorOpen = false;
   private elevatorOfficeId: string | null = null;
@@ -169,12 +172,14 @@ export class HudScene extends Phaser.Scene {
         this.navigation.offices.find(
           (o) => o.id === this.navigation.currentOfficeId,
         ) || this.navigation.offices[0];
-      const index =
-        office?.projects.findIndex(
-          (p) => p.id === this.navigation.currentProjectId,
-        ) ?? -1;
-      const target =
-        office?.projects[index + (key === "project-prev" ? -1 : 1)];
+      const floors = office?.projects ?? [];
+      const index = this.navigation.lobby
+        ? floors.length
+        : floors.findIndex((p) => p.id === this.navigation.currentProjectId);
+      const next = index + (key === "project-prev" ? -1 : 1);
+      const target = floors[next];
+      if (!target && next === floors.length && this.navigation.towerEnabled)
+        this.game.events.emit("room-control", "lobby");
       if (target) this.game.events.emit("room-control", "project:" + target.id);
     }
     if (key === "manage" || key === "floors") {
@@ -423,9 +428,11 @@ export class HudScene extends Phaser.Scene {
       .find((p) => p.id === this.navigation.currentProjectId);
     this.fitLabel(
       this.label(margin + 16, margin + 55, "", 12, C.inkMuted, true),
-      project
-        ? `Project · ${project.name}`
-        : "Choose a project in the elevator",
+      this.navigation.lobby
+        ? `Lobby · ${this.navigation.lobby.waiting || "nobody"} waiting for you`
+        : project
+          ? `Project · ${project.name}`
+          : "Choose a project in the elevator",
       plaqueWidth - 32,
     );
     this.button(menuX, menuY, menuWidth, "manage", "Office menu", "menu");
