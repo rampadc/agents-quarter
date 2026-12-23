@@ -95,7 +95,7 @@ Not verified: live sessions, Ollama, LM Studio or llama.cpp, a visible browser w
 
 ## Checks before every commit
 
-`npm run check` runs lint, types, module boundaries, unit tests, the dependency audit, the five Tower browser checks and Semgrep at the same time. CI runs the same command on `dev`, `main` and every pull request.
+`npm run check` runs lint, types, module boundaries, unit tests, the dependency audit, the five Tower browser checks and Semgrep at the same time. Nothing runs it for you, so run it before you push.
 
 - `eslint-suppressions.json` counts lint faults that predate the config. New faults fail. After fixing an old one, run `npx eslint . --prune-suppressions`.
 - Files stay under 400 lines, apart from the older ones listed in the suppressions.
