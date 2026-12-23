@@ -11,6 +11,7 @@ import { displayWorkerState } from "./simulation";
 import { stoppedReason, hasUnreadCompletion } from "./worker-details";
 import { buildOrganisationTree, isProjectVisible } from "./organisation";
 import { OrganisationTree } from "./OrganisationTree";
+import { setRoomInput } from "./scene-input";
 type Tab = "offices" | "projects" | "crew" | "models" | "settings" | "connect";
 type Editor =
   | { kind: "project"; value: Partial<Project> }
@@ -69,6 +70,12 @@ export function GameMenu({
         setInspectId(null);
         setOpen(true);
       }
+      if (key === "connections") {
+        setTab("connect");
+        setEditor(null);
+        setInspectId(null);
+        setOpen(true);
+      }
       if (key === "attention" || key === "notifications") {
         setInspectId(null);
         setEditor(null);
@@ -82,13 +89,7 @@ export function GameMenu({
     };
   }, [game]);
   useEffect(() => {
-    for (const key of ["office", "hud"]) {
-      const scene = game.scene.getScene(key);
-      if (scene?.input) {
-        scene.input.enabled = !open;
-        if (scene.input.keyboard) scene.input.keyboard.enabled = !open;
-      }
-    }
+    setRoomInput(game, !open);
     if (!open) {
       previousFocus.current?.focus();
       return;
@@ -967,6 +968,17 @@ export function GameMenu({
                           />
                         </label>
                       ))}
+                      <label className="preference-row">
+                        <span>
+                          <b>Tower view</b>
+                          <small>See every floor at once. Press T to open it. Saved in this browser.</small>
+                        </span>
+                        <input
+                          type="checkbox"
+                          checked={live.towerEnabled}
+                          onChange={(e) => client.setTowerEnabled(e.target.checked)}
+                        />
+                      </label>
                       <label className="preference-row">
                         <span>
                           <b>Solo office</b>

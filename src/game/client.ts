@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
-import { shouldExitOffice } from "./simulation";
 import { buildOrganisationTree, isProjectVisible } from "./organisation";
+import { buildTower } from "./tower";
 import type {
   Appearance,
   EventRecord,
@@ -48,8 +48,17 @@ export type ClientSnapshot = {
   connected: boolean;
   scopeId: string | null;
   selectedProjectId: string | null;
+  towerEnabled: boolean;
   error: string | null;
 };
+const towerKey = "quarter-tower-view";
+function readTowerEnabled() {
+  try {
+    return localStorage.getItem(towerKey) === "on";
+  } catch {
+    return false;
+  }
+}
 function readScope(mode: string) {
   try {
     return localStorage.getItem("quarter-office-" + mode);
@@ -64,6 +73,7 @@ export class OfficeClient {
     connected: false,
     scopeId: null,
     selectedProjectId: null,
+    towerEnabled: readTowerEnabled(),
     error: null,
   };
   private listeners = new Set<() => void>();
@@ -71,6 +81,7 @@ export class OfficeClient {
   private retry?: ReturnType<typeof setTimeout>;
   private disposed = false;
   private sequence = 0;
+  private trip = 0;
   private configSequence = 0;
   private backoff = 1000;
   private ready = false;
@@ -113,26 +124,21 @@ export class OfficeClient {
         o.projects.some((p) => p.id === selected?.id),
       );
       this.game.events.emit("office-navigation", {
-        offices: tree
-          .map((o) => ({
-            id: o.id,
-            name: o.name,
-            projects: o.projects
-              .filter((p) => p.groupId && isProjectVisible(p))
-              .map((p, i) => ({
-                id: p.id,
-                name: state.preferences.privacyMode
-                  ? `Private project ${i + 1}`
-                  : p.name,
-                groupId: p.groupId,
-                agentCount: state.workers.filter((w) => w.projectId === p.id && !w.hidden && !shouldExitOffice(w)).length,
-              })),
-          }))
-          .filter((o) => o.projects.length),
+        offices: buildTower(state).map((building) => ({
+          id: building.id,
+          name: building.name,
+          projects: building.storeys.map((storey) => ({
+            id: storey.id,
+            name: storey.name,
+            groupId: storey.groupId,
+            agentCount: storey.bays.length,
+          })),
+        })),
         currentProjectId:
           selected && isProjectVisible(selected) ? selected.id : null,
         currentOfficeId: office?.id ?? null,
         privacyMode: state.preferences.privacyMode,
+        towerEnabled: this.snapshot.towerEnabled,
       });
     }
   }
@@ -267,7 +273,16 @@ export class OfficeClient {
       throw new Error("This app observes real integrations only.");
     await this.mutate("preferences", { mode: "real" }, "PATCH");
   }
-  async enterProject(id: string) {
+  setTowerEnabled(towerEnabled: boolean) {
+    try {
+      localStorage.setItem(towerKey, towerEnabled ? "on" : "off");
+    } catch {}
+    this.publish({ towerEnabled });
+    this.emit();
+  }
+  /** Resolves false when a later floor choice overtook this one. */
+  async enterProject(id: string): Promise<boolean> {
+    const trip = ++this.trip;
     const state = this.snapshot.state || this.snapshot.config;
     const project = state?.projects.find((p) => p.id === id);
     if (!project?.groupId || project.ignored || project.visibility === "excluded")
@@ -284,12 +299,14 @@ export class OfficeClient {
         { soloGroupId: null, soloProjectId: null },
         "PATCH",
       );
+    if (trip !== this.trip) return false;
     this.publish({ scopeId: project.groupId, selectedProjectId: id });
     try {
       localStorage.setItem("quarter-selected-project", id);
     } catch {}
     this.emit();
     this.game.events.emit("room-control", "menu-close");
+    return true;
   }
   async enterOffice(id: string) {
     const state = this.snapshot.state;
@@ -303,8 +320,9 @@ export class OfficeClient {
     if (project) await this.enterProject(project.id);
   }
   async focus(worker: OfficeWorker) {
-    if (worker.projectId) await this.enterProject(worker.projectId);
-    else this.setScope(worker.groupId);
+    if (worker.projectId) {
+      if (!(await this.enterProject(worker.projectId))) return;
+    } else this.setScope(worker.groupId);
     this.game.events.emit("office-focus", worker.id);
     this.game.events.emit("room-control", "menu-close");
   }

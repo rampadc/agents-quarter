@@ -303,6 +303,8 @@ export class OfficeScene extends Phaser.Scene {
       else if (e.code === "Minus") this.control("out");
       else if (e.code === "KeyE")
         this.game.events.emit("room-control", "elevator");
+      else if (e.code === "KeyT")
+        this.game.events.emit("room-control", "tower");
       else if (e.code === "KeyH") this.game.events.emit("room-control", "hud");
       else if (e.code === "Escape") {
         this.select(null);

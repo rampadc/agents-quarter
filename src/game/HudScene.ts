@@ -12,6 +12,7 @@ type Navigation = {
   currentProjectId: string | null;
   currentOfficeId: string | null;
   privacyMode: boolean;
+  towerEnabled: boolean;
 };
 
 const C = {
@@ -55,6 +56,7 @@ export class HudScene extends Phaser.Scene {
     currentProjectId: null,
     currentOfficeId: null,
     privacyMode: false,
+    towerEnabled: false,
   };
   private elevatorOpen = false;
   private elevatorOfficeId: string | null = null;
@@ -438,6 +440,16 @@ export class HudScene extends Phaser.Scene {
         "down",
       );
     }
+
+    if (this.navigation.towerEnabled)
+      this.button(
+        mobile ? margin : menuX,
+        mobile ? margin + 88 : margin + 54,
+        menuWidth,
+        "tower",
+        "Tower",
+        "elevator",
+      );
 
     const unread = this.world.observation?.workers.filter(hasUnreadCompletion) ?? [];
     if (unread.length) {
@@ -823,7 +835,7 @@ export class HudScene extends Phaser.Scene {
 
   private helpPanel(real: boolean) {
     const width = Math.min(390, this.scale.width - 24);
-    const height = 278;
+    const height = this.navigation.towerEnabled ? 304 : 278;
     const x = Math.round((this.scale.width - width) / 2);
     const y = Math.round((this.scale.height - height) / 2);
     this.panel(x, y, width, height, true);
@@ -839,6 +851,7 @@ export class HudScene extends Phaser.Scene {
         "H to show or hide the HUD",
         "Space pauses motion, not agents",
         "E opens the elevator · PgUp / PgDn changes project",
+        ...(this.navigation.towerEnabled ? ["T opens the tower"] : []),
       ].join("\n"),
       14,
       C.ink,

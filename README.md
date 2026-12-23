@@ -15,6 +15,8 @@ npm run dev
 
 Open [the local office](http://127.0.0.1:5175), then choose **Office menu → Connections → Import local Codex sessions**. Press `E` to switch floors and click a worker to see its status and history. A **?** flags a question or approval, and a blue **!** marks a completion. Respond to questions and approve requests in Codex.
 
+To see every floor at once, turn on **Office menu → Settings → Tower view** and press `T`. Arrows choose a floor, `Enter` goes there and `Esc` returns. Turn the setting off to go back to the office alone. The choice is saved in your browser.
+
 For a production build, run `npm run build` and `npm start`, then open [port 4310](http://127.0.0.1:4310).
 
 ## Local data

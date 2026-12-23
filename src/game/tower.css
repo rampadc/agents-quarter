@@ -1,0 +1,153 @@
+.tower {
+  --midnight: #14212a;
+  --slab: #1d2f3b;
+  --line: #536e82;
+  --wall: #d0d7d2;
+  --ivory: #f6f1df;
+  --timber: #dba365;
+  --amber: #ffc570;
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 24px;
+  background: var(--midnight);
+  color: var(--ivory);
+  font: 14px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.tower h1,
+.tower h2,
+.tower p,
+.tower ul {
+  margin: 0;
+  padding: 0;
+}
+.tower h1 { font-size: 20px; margin-right: auto; }
+.tower h2 { font-size: 15px; }
+.tower ul { list-style: none; }
+.tower small { color: var(--wall); font-size: 12px; }
+.tower header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.tower button,
+.tower input,
+.tower select {
+  font: inherit;
+  min-height: 38px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--slab);
+  color: var(--ivory);
+}
+.tower button { cursor: pointer; }
+.tower button:hover { background: #2a4252; }
+.tower input { width: 240px; }
+.tower input::placeholder { color: var(--wall); }
+.tower :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.tower-banner { padding: 6px 12px; border-left: 4px solid var(--timber); background: var(--slab); }
+.tower main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 24px;
+}
+.tower-section { display: flex; flex-direction: column; min-height: 0; }
+.tower-roof {
+  height: 14px;
+  margin: 0 18px;
+  background: var(--line);
+  border-top: 4px solid var(--wall);
+}
+.tower-storeys {
+  position: relative;
+  overflow-y: auto;
+  border: 4px solid var(--wall);
+  background: #101a21;
+}
+.tower-storeys:focus-visible { outline-offset: -4px; }
+.tower-height { position: relative; }
+.tower-shaft {
+  position: absolute;
+  inset: 0 auto 0 60px;
+  width: 30px;
+  background: #6a4a28;
+  border-inline: 2px solid var(--timber);
+}
+.tower-shaft i {
+  position: absolute;
+  z-index: 2;
+  top: 11px;
+  left: 3px;
+  width: 20px;
+  height: 36px;
+  background: linear-gradient(90deg, var(--amber) 47%, #7c5427 47% 53%, var(--amber) 53%);
+  transition: transform 0.35s ease-out;
+}
+.tower-storey {
+  position: absolute;
+  inset-inline: 0;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 44px 30px minmax(110px, 200px) minmax(0, 1fr) auto;
+  grid-template-areas: "level shaft name bays signals";
+  align-items: center;
+  gap: 16px;
+  padding: 0 14px 0 0;
+  border-bottom: 3px solid var(--line);
+  cursor: pointer;
+}
+.tower-storey:hover { background: #ffffff0f; }
+.tower-storey[aria-selected="true"] { background: #536e8266; box-shadow: inset 5px 0 0 var(--amber); }
+.tower-level { grid-area: level; text-align: right; font-weight: 700; }
+.tower-name { grid-area: name; display: grid; min-width: 0; }
+.tower-name b,
+.tower-name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tower-bays { grid-area: bays; display: flex; align-items: center; gap: 5px; overflow: hidden; }
+.tower-bays i {
+  flex: none;
+  width: 16px;
+  height: 26px;
+  box-sizing: border-box;
+  border: 2px solid var(--line);
+  background: #23343f;
+}
+.tower-bays .lit,
+.tower-bays .awaiting { background: var(--amber); border-color: var(--timber); }
+.tower-bays .stale {
+  background: repeating-linear-gradient(135deg, #23343f 0 3px, var(--line) 3px 5px);
+}
+.tower-signals { grid-area: signals; display: flex; gap: 6px; }
+.signal-question,
+.signal-finished { padding: 2px 9px; white-space: nowrap; }
+.signal-question { border-radius: 12px; background: var(--amber); color: #2b1c08; }
+.signal-finished { background: #345b96; color: #fff; }
+.tower aside { display: grid; align-content: start; gap: 22px; overflow-y: auto; padding: 4px; }
+.tower aside section { display: grid; gap: 10px; }
+.tower-waiting { display: grid; gap: 6px; }
+.tower-waiting button { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; }
+.tower-waiting span,
+.tower-waiting small { display: block; }
+.tower .tower-enter { background: var(--timber); border-color: var(--timber); color: #2b1c08; font-weight: 700; }
+.tower .tower-enter:hover { background: var(--amber); }
+.tower-desks li { display: grid; gap: 5px; padding: 12px 0; border-top: 1px solid var(--line); }
+.tower-desks p { overflow-wrap: anywhere; }
+.tower-desks button { justify-self: start; }
+.tower-desk-name { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tower-empty { margin: auto; display: grid; justify-items: center; gap: 14px; text-align: center; }
+.tower-none { padding: 24px; border: 4px solid var(--wall); }
+.tower footer { color: var(--wall); font-size: 12px; }
+
+@media (max-width: 760px) {
+  .tower { padding: 12px; gap: 10px; }
+  .tower input { flex: 1 1 100%; order: 1; }
+  .tower main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+  .tower-storey { grid-template-columns: 34px 30px minmax(0, 1fr) auto; grid-template-areas: "level shaft name signals"; }
+  .tower-shaft { left: 50px; }
+  .tower-bays { display: none; }
+  .tower footer { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tower-shaft i { transition: none; }
+}

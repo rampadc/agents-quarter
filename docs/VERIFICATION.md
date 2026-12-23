@@ -65,3 +65,7 @@ All 64 tests passed. The new geometry reserves four complete 2×2 table footprin
 ## Four agents per island
 
 All 69 automated tests and the production build passed. Geometry tests cover all sixteen seats, opposed anchors, staged routes to and from the entrance, interleaved family discovery, late lead arrival, release/consolidation and pagination. Independent GPT-6.1 Terra review of `scripts/verify-four-seat-islands.ts` passed a 16-agent mocked fixture: four visible workers and monitors per continuous island, four physical selections, family grouping through reorder/reconnect, observed messaging, planning, a dismissed member leaving three seats and table intact, new-task resumption, and adjacent overflow for seven-person families. Lounge furniture was removed to keep foreground chairs visible. Fixtures intercept all API and WebSocket traffic. Screenshots: `screenshots/fixture-four-seat-islands.png` and `screenshots/fixture-four-seat-island-closeup.png`.
+
+## Tower view
+
+`npm run build && npx tsx scripts/verify-tower.ts` starts the built app on a temporary database with polling off, a clock fixed at 02:13 and outside requests blocked. It covers the late-shift story in `tests/fixtures/late-shift.ts`, keyboard and pointer travel, search, focus, sixty floors and turning Tower off. All data is synthetic. Captures go to `screenshots/`, which Git ignores.
