@@ -36,9 +36,9 @@ export class Visitors {
   private marks!: Phaser.GameObjects.Graphics;
   private held = new Set<string>();
   /** The worker being walked to, and where they were when the route was made. */
-  private visit: { id: string; name: string; tile: string } | null = null;
+  private visit: { id: string; tile: string } | null = null;
   private prompt = "";
-  private farewell: { text: string; until: number } | null = null;
+  private farewell: { until: number } | null = null;
 
   constructor(private readonly host: VisitorHost) {
     this.marks = host.add.graphics();
@@ -54,16 +54,18 @@ export class Visitors {
     });
   }
 
-  /** Where the pair stand, so the room keeps its floor under them. */
-  get footprint(): Point[] {
-    return this.enabled && this.walk ? [this.walk.visitor, this.walk.companion] : [];
+  /** Where the pair stand in this room, so it keeps its floor under them. */
+  footprint(room: string): Point[] {
+    return this.enabled && room === this.room && this.walk ? [this.walk.visitor, this.walk.companion] : [];
   }
 
+  /** Returns true when this changed anything. */
   setEnabled(enabled: boolean) {
-    if (enabled === this.enabled) return;
+    if (enabled === this.enabled) return false;
     this.enabled = enabled;
     this.letGo();
     this.visit = null;
+    this.farewell = null;
     this.marks.clear();
     for (const { sprite } of this.figures) sprite.destroy();
     this.figures = [];
@@ -80,6 +82,7 @@ export class Visitors {
       if (this.map) this.enterAt(this.map, roomLayout.entrance);
     }
     this.say("");
+    return true;
   }
 
   /** Called whenever the furniture may have changed. A new room is entered from the lift. */
@@ -89,9 +92,11 @@ export class Visitors {
     this.map = map;
     if (arrived || !this.walk) {
       this.visit = null;
+      this.farewell = null;
       this.enterAt(map, roomLayout.entrance);
     } else if (isOpen(map, tileOf(this.walk.visitor))) this.walk.remap(map);
     else this.enterAt(map, this.walk.visitor);
+    if (this.visit) this.walkToWorker(this.visit.id);
   }
 
   private enterAt(map: WalkMap, point: Point) {
@@ -113,7 +118,7 @@ export class Visitors {
   walkToWorker(id: string) {
     const worker = this.host.workers.find((resident) => resident.id === id);
     if (!this.enabled || !worker || !this.walk || !this.map) return;
-    this.visit = { id, name: worker.name, tile: key(tileOf(worker.position)) };
+    this.visit = { id, tile: key(tileOf(worker.position)) };
     this.go(nearestOpen(this.map, tileOf(worker.position), this.walk.visitor));
   }
 
@@ -144,14 +149,17 @@ export class Visitors {
   }
 
   private onKeyDown(event: KeyboardEvent) {
-    if (!this.enabled || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (!this.enabled) return;
+    // macOS sends no keyup for a letter released while Command is down.
+    if (event.metaKey || event.ctrlKey || event.altKey) return this.letGo();
     if (event.target instanceof HTMLElement && event.target.closest("input,textarea,select,button")) return;
     if (steering[event.code]) {
       event.preventDefault();
       if (event.repeat) return;
       this.held.add(event.code);
       this.steer();
-    } else if (event.code === "Enter") this.offer()?.accept();
+    } else if (event.repeat) return;
+    else if (event.code === "Enter") this.offer()?.accept();
     else if (event.code === "KeyC") this.following = !this.following;
   }
 
@@ -182,13 +190,10 @@ export class Visitors {
     if (!this.host.input.enabled) this.letGo();
     this.keepVisit();
     this.walk.step(seconds);
-    if (this.visit && !this.walk.walking) {
-      this.host.select(this.visit.id);
-      this.visit = null;
-    }
+    if (!this.walk.walking) this.visit = null;
     this.draw(seconds);
     if (this.farewell && this.host.time.now > this.farewell.until) this.farewell = null;
-    this.say(this.farewell?.text ?? this.offer()?.text ?? "Click or hold W A S D to walk");
+    this.say(this.farewell ? "They have left this floor" : this.offer()?.text ?? "Click or hold W A S D to walk");
   }
 
   /** Follows the worker by identity. Whoever sits in their old seat is never mistaken for them. */
@@ -196,7 +201,7 @@ export class Visitors {
     if (!this.visit || !this.walk) return;
     const worker = this.host.workers.find(({ id }) => id === this.visit!.id);
     if (!worker) {
-      this.farewell = { text: `${this.visit.name} has left this floor`, until: this.host.time.now + 4000 };
+      this.farewell = { until: this.host.time.now + 4000 };
       this.visit = null;
       this.walk.steer(0, 0);
     } else if (key(tileOf(worker.position)) !== this.visit.tile) this.walkToWorker(worker.id);

@@ -61,7 +61,11 @@ try {
   });
   await check("Walk here reaches the worker who is asking, and opening them reads nothing", async () => {
     const worker = store.office().workers.find(({ name }) => name === "A")!;
-    await page.evaluate((id) => (window as any).__quarter.events.emit("room-control", `walk:${id}`), worker.id);
+    await page.evaluate((id) => {
+      const game = (window as any).__quarter;
+      game.scene.getScene("office").select(id);
+      game.events.emit("room-control", `walk:${id}`);
+    }, worker.id);
     await settled();
     const { visitors, workers, selected } = await room();
     assert.ok(gap(visitors.visitor, workers.find(({ id }: { id: string }) => id === worker.id)) <= 1.6);
@@ -69,6 +73,23 @@ try {
     assert.equal(store.office().workers.find(({ name }) => name === "B")!.completion?.unread, true);
     await page.waitForTimeout(500);
     await page.screenshot({ path: "screenshots/visitors-desk-1440x900.png" });
+    await pressInRoom("Escape");
+  });
+  await check("A card closed on the way stays closed, and clicking a card does not walk you", async () => {
+    const worker = store.office().workers.find(({ name }) => name === "A")!;
+    await clickTile({ x: 5, y: 11 });
+    await settled();
+    await page.evaluate((id) => (window as any).__quarter.events.emit("office-focus", { id }.id), worker.id);
+    assert.equal((await pair()).walking, true);
+    await pressInRoom("Escape");
+    await settled();
+    assert.equal((await room()).selected, null);
+    await page.evaluate((id) => (window as any).__quarter.scene.getScene("office").select(id), worker.id);
+    await page.waitForTimeout(100);
+    const before = (await pair()).visitor;
+    await page.mouse.click(300, 250);
+    await settled();
+    assert.deepEqual((await pair()).visitor, before);
     await pressInRoom("Escape");
   });
   await check("A worker who leaves mid-walk is reported, not swapped for someone else", async () => {
@@ -82,7 +103,7 @@ try {
     }, worker.id);
     await page.waitForTimeout(200);
     const { visitors, selected } = await room();
-    assert.match(visitors.prompt, /^A has left/);
+    assert.match(visitors.prompt, /^They have left/);
     assert.equal(visitors.walking, false);
     assert.equal(selected, null);
     await openPage();
@@ -130,9 +151,15 @@ try {
     await settled();
     await pressInRoom("Enter");
     assert.ok((await room()).selected);
-    await pressInRoom("c");
+    await page.keyboard.down("c");
+    await page.waitForTimeout(100);
+    await page.keyboard.down("c");
+    await page.waitForTimeout(100);
+    await page.keyboard.up("c");
+    await page.waitForTimeout(100);
     assert.equal((await pair()).following, false);
     await pressInRoom("c");
+    assert.equal((await pair()).following, true);
     await pressInRoom("Escape");
   });
   await check("Opening the tower mid-stride stops the walk", async () => {
@@ -147,13 +174,21 @@ try {
     await page.waitForTimeout(300);
     assert.deepEqual((await pair()).visitor, before);
   });
+  const extent = () => page.evaluate(() => (window as any).__quarter.scene.getScene("office").extent);
   await check("The companion rides to the lobby and back, and nobody works there", async () => {
+    await clickTile({ x: 11, y: 11 });
+    assert.ok((await settled()).visitor.x > 9);
     await pressInRoom("t");
     await page.getByRole("dialog", { name: "Tower" }).getByRole("button", { name: "Lobby" }).click();
     await page.waitForTimeout(500);
     const lobby = await room();
     assert.deepEqual([lobby.roomName, lobby.roomPopulation, lobby.workers.length], ["Lobby", 0, 0]);
-    assert.ok(gap(lobby.visitors.visitor, lift) < 0.1 && lobby.visitors.following);
+    const width = await extent();
+    await page.evaluate(() => (window as any).__quarterClient.refresh());
+    await page.waitForTimeout(200);
+    assert.equal(await extent(), width, "the lobby changed size");
+    assert.ok(width < 12, `the lobby is ${width} wide`);
+    assert.ok(gap(lobby.visitors.visitor, lift) < 0.1 && lobby.visitors.following, JSON.stringify(lobby.visitors));
     await page.screenshot({ path: "screenshots/visitors-lobby-1440x900.png" });
     await pressInRoom("PageUp");
     assert.equal(await place(), "relay");

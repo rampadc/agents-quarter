@@ -349,7 +349,7 @@ export class OfficeScene extends Phaser.Scene {
     const actors = [...this.actors.values()];
     const width = roomWidthFor(
       actors.map(({ reservation }) => reservation.index),
-      [...actors.flatMap(({ movement }) => [movement.position, ...movement.path]), ...this.visitors.footprint],
+      [...actors.flatMap(({ movement }) => [movement.position, ...movement.path]), ...this.visitors.footprint(this.pageKey)],
     );
     if (width === this.extent && animate) return;
     const oldWidth = this.extent;
@@ -828,14 +828,18 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   private onNavigation({ towerEnabled }: { towerEnabled: boolean }) {
-    this.visitors.setEnabled(towerEnabled);
+    if (this.visitors.setEnabled(towerEnabled) && !towerEnabled) this.syncPage();
+  }
+
+  private get pageKey() {
+    return JSON.stringify([this.roomScopeId, this.selectedProjectId, this.roomPage]);
   }
 
   /** Moves the visitors' walls to match the furniture on this page. */
   private arrangeVisitors() {
     const stations = [...this.desks.values()];
     this.visitors.arrange(
-      JSON.stringify([this.roomScopeId, this.selectedProjectId, this.roomPage]),
+      this.pageKey,
       walkingMap(
         this.extent,
         stations.map(({ origin }) => origin),

@@ -209,6 +209,9 @@ export class HudScene extends Phaser.Scene {
   }
 
   private panel(x: number, y: number, w: number, h: number, light = false) {
+    // A click on a panel must not walk the visitor behind it.
+    if (this.navigation.towerEnabled)
+      this.ui.add(this.add.zone(x, y, w, h).setOrigin(0).setInteractive());
     const g = this.add.graphics();
     g.fillStyle(0x101321, 0.45).fillRect(x + 4, y + 5, w, h);
     g.fillStyle(C.outline)
@@ -868,7 +871,7 @@ export class HudScene extends Phaser.Scene {
         "H to show or hide the HUD",
         "Space pauses motion, not agents",
         "E opens the elevator · PgUp / PgDn changes project",
-        ...(this.navigation.towerEnabled ? ["T opens the tower", "W A S D or a click walks · Enter looks", "C sends your companion off or calls them back"] : []),
+        ...(this.navigation.towerEnabled ? ["T opens the tower", "W A S D or a click walks, even while paused", "Enter looks · C sends or calls your companion"] : []),
       ].join("\n"),
       14,
       C.ink,
