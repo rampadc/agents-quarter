@@ -1,5 +1,6 @@
 import { type Activity, type Clock, type Event, type Worker, isCodexThreadMetadata, stableId, workerId } from './domain';
 
+const products: Record<string, string | undefined> = { codex: 'Codex', 'claude-code': 'Claude Code' };
 const priority: Partial<Record<Event['type'], number>> = {
   'agent.discovered': -1, 'task.started': 1, 'tool.started': 2, 'tool.completed': 3,
   'approval.requested': 4, 'approval.resolved': 5, 'task.interrupted': 6,
@@ -32,7 +33,7 @@ export function applyEvent(event: Event, previous: Worker | undefined, projectId
   const worker: Worker = previous ? { ...previous, metadata: { ...previous.metadata } } : {
     id, provider: event.provider, instanceId: event.instanceId, sessionId: event.sessionId,
     externalAgentId: event.agentId ?? event.sessionId,
-    name: event.provider === 'codex' ? (type === 'subagent' ? 'Codex subagent' : 'Codex session')
+    name: products[event.provider] ? products[event.provider] + (type === 'subagent' ? ' subagent' : ' session')
       : (type === 'subagent' ? 'Subagent ' : 'Agent ') + id.slice(0, 4).toUpperCase(),
     type, projectId, parentId: null, status: 'unknown', task: null, turnId: null,
     since: at, firstObservedAt: at, lastObservedAt: at, sourceStatus: null,
@@ -89,7 +90,10 @@ export function applyEvent(event: Event, previous: Worker | undefined, projectId
       worker.completion = { id: event.id, message: event.payload.message || null, turnId: event.turnId ?? null, clock };
     }
   }
-  const canOpenTurn = event.type === 'task.started' || event.type === 'subagent.started';
+  // Claude Code can carry on in a turn whose prompt we never saw. Its first new step opens that turn.
+  const unseenTurn = event.provider === 'claude-code' && staleTurn && event.turnId !== worker.retiredTurnId
+    && (event.type === 'tool.started' || event.type === 'approval.requested');
+  const canOpenTurn = event.type === 'task.started' || event.type === 'subagent.started' || unseenTurn;
   const toolEvent = event.type === 'tool.started' || event.type === 'tool.completed';
   const resolvesRequest = Boolean(event.correlationId && worker.attention?.requestId === event.correlationId);
   if (!isLater(clock, worker.current)

@@ -29,4 +29,4 @@ For a production build, run `npm run build` and `npm start`, then open [port 431
 
 Import is opt-in and reads local Codex session files. Agents Quarter keeps selected events and short question or completion excerpts on your machine. The README screenshot uses synthetic data.
 
-[Codex setup and optional hooks](docs/integrations-codex.md) · [Local data and service](docs/backend.md) · [Verification](docs/VERIFICATION.md) · [Apache-2.0 license](LICENSE)
+[Codex setup and optional hooks](docs/integrations-codex.md) · [Claude Code, opt-in](docs/integrations-claude-code.md) · [Local data and service](docs/backend.md) · [Verification](docs/VERIFICATION.md) · [Apache-2.0 license](LICENSE)
