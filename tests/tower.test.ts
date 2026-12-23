@@ -31,7 +31,7 @@ test("at 02:13 only Relay and Orchid hold work, with one question and one separa
       { name: "Relay", level: 1, active: 1, awaiting: 0, finished: 0, workers: "C" },
     ];
     assert.deepEqual(summary(tower()), expected);
-    assert.deepEqual(whoNeedsMe(tower()).map(({ storey, bay }) => [storey.name, bay.worker.name]), [["Orchid", "A"]]);
+    assert.deepEqual(whoNeedsMe(tower(), store.office().workers as never).map(({ worker, place }) => [place?.storey.name, worker.name]), [["Orchid", "A"]]);
     store.insertEvents(lateShift);
     assert.deepEqual(summary(tower()), expected);
   });
@@ -43,7 +43,7 @@ test("hidden and excluded floors leave no count, name, search result or numberin
       const orchid = store.office().projects.find(({ id }) => id === "orchid")!;
       store.saveProject(projectSchema.parse({ ...orchid, visibility }));
       assert.deepEqual(tower()[0].storeys.map(({ name, level }) => [name, level]), [["Atlas", 2], ["Relay", 1]]);
-      assert.deepEqual(whoNeedsMe(tower()), []);
+      assert.deepEqual(whoNeedsMe(tower(), store.office().workers as never), []);
       assert.deepEqual(findStoreys(tower()[0], "orchid"), []);
       assert.doesNotMatch(JSON.stringify(tower()), /orchid|Parser fixture|Which fixture/i);
     });
@@ -74,6 +74,7 @@ test("search finds floors by name, number and occupant", () => {
     const names = (query: string) => findStoreys(tower()[0], query).map(({ name }) => name);
     assert.deepEqual(names(" ORCH "), ["Orchid"]);
     assert.deepEqual(names("1"), ["Relay"]);
+    assert.deepEqual(names("02"), ["Orchid"]);
     assert.deepEqual(names("c"), ["Orchid", "Relay"]);
     assert.equal(names("").length, 3);
   });
@@ -93,7 +94,7 @@ test("the last floor chosen wins when an earlier trip is still in flight", async
     game: { events: { emit: (...event: unknown[]) => events.push(event) } },
     mutate: () => new Promise<void>((release) => releases.push(release)),
     snapshot: { state: {
-      preferences: { soloGroupId: "elsewhere", soloProjectId: null },
+      groups: [], preferences: { mode: "real", soloGroupId: "elsewhere", soloProjectId: null },
       projects: ["slow", "quick"].map((id) => projectSchema.parse({ id, name: id, groupId: "quarter" })),
     } },
   });
@@ -105,4 +106,19 @@ test("the last floor chosen wins when an earlier trip is still in flight", async
   await slow;
   assert.equal(client.snapshot.selectedProjectId, "quick");
   assert.ok(!events.some(([name]) => name === "office-focus"));
+
+  const pending = client.enterProject("slow");
+  await assert.rejects(client.enterProject("removed"));
+  releases[2]();
+  assert.equal(await pending, true);
+
+  const overtaken = client.enterProject("quick");
+  await client.focus({ id: "employee", projectId: null, groupId: null });
+  releases[3]();
+  assert.equal(await overtaken, false);
+});
+
+test("someone waiting without a project is still listed", () => {
+  const worker = { id: "e", name: "E", projectId: null, hidden: false, status: "waiting for human input", since: "" };
+  assert.deepEqual(whoNeedsMe([], [worker] as never).map(({ worker: { name }, place }) => [name, place]), [["E", null]]);
 });

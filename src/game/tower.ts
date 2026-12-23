@@ -23,10 +23,6 @@ export type Storey = {
 };
 export type Building = { id: string | null; name: string; storeys: Storey[] };
 
-type TowerState = Pick<OfficeState, "groups" | "projects" | "workers"> & {
-  preferences: Pick<OfficeState["preferences"], "privacyMode">;
-};
-
 function openBay(worker: OfficeWorker): Bay {
   return {
     worker,
@@ -37,7 +33,7 @@ function openBay(worker: OfficeWorker): Bay {
 }
 
 /** The permitted floors, top storey first. The elevator and the tower both read this. */
-export function buildTower(state: TowerState): Building[] {
+export function buildTower(state: OfficeState): Building[] {
   const present = new Map<string, OfficeWorker[]>();
   for (const worker of state.workers) {
     if (!worker.projectId || worker.hidden || shouldExitOffice(worker)) continue;
@@ -82,25 +78,28 @@ export function buildTower(state: TowerState): Building[] {
 export function findStoreys(building: Building | undefined, query: string) {
   const wanted = query.trim().toLocaleLowerCase();
   if (!building || !wanted) return building?.storeys ?? [];
+  const level = wanted.replace(/^0+/, "");
   return building.storeys.filter(
     (storey) =>
-      String(storey.level) === wanted ||
+      String(storey.level) === level ||
       storey.name.toLocaleLowerCase().includes(wanted) ||
       storey.bays.some(({ worker }) => worker.name.toLocaleLowerCase().includes(wanted)),
   );
 }
 
-/** Everyone waiting on a person, longest wait first. */
-export function whoNeedsMe(buildings: Building[]) {
-  return buildings
-    .flatMap((building) =>
-      building.storeys.flatMap((storey) =>
-        storey.bays
-          .filter((bay) => bay.notice === "attention")
-          .map((bay) => ({ building, storey, bay })),
-      ),
-    )
-    .sort((a, b) => a.bay.worker.since.localeCompare(b.bay.worker.since));
+/** Everyone waiting on a person, longest wait first. People without a project have no floor. */
+export function whoNeedsMe(buildings: Building[], workers: OfficeWorker[]) {
+  const onFloors = buildings.flatMap((building) =>
+    building.storeys.flatMap((storey) =>
+      storey.bays.map(({ worker }) => ({ worker, place: { building, storey } })),
+    ),
+  );
+  const unassigned = workers
+    .filter((worker) => !worker.projectId && !worker.hidden)
+    .map((worker) => ({ worker, place: null }));
+  return [...onFloors, ...unassigned]
+    .filter(({ worker }) => workerNotice(worker) === "attention")
+    .sort((a, b) => a.worker.since.localeCompare(b.worker.since));
 }
 
 /** The slice of a long list worth rendering, with a margin so scrolling never shows a gap. */

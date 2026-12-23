@@ -2,59 +2,10 @@ import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalSto
 import type Phaser from "phaser";
 import type { OfficeClient, OfficeWorker } from "./client";
 import { setRoomInput } from "./scene-input";
-import {
-  buildTower,
-  findStoreys,
-  visibleRows,
-  whoNeedsMe,
-  type Bay,
-  type Storey,
-} from "./tower";
+import { buildTower, findStoreys, whoNeedsMe, type Bay, type Storey } from "./tower";
+import { floorNumber, seenAt, Signals } from "./tower-labels";
+import { TowerFloors } from "./TowerFloors";
 import "./tower.css";
-
-const storeyHeight = 58;
-const focusable = "button:not(:disabled),input,select,[tabindex='0']";
-const floorNumber = (level: number) => String(level).padStart(2, "0");
-
-function seenAt(instant: string) {
-  const date = new Date(instant);
-  const time = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  return date.toDateString() === new Date().toDateString()
-    ? time
-    : `${date.toLocaleDateString([], { day: "numeric", month: "short" })}, ${time}`;
-}
-
-function occupancy(storey: Storey, filtered: boolean) {
-  if (!storey.bays.length) return filtered ? "No workers shown" : "No workers";
-  if (storey.stale === storey.bays.length) return "Disconnected";
-  return `${storey.active} active`;
-}
-
-function describe(storey: Storey, filtered: boolean) {
-  return [
-    `Floor ${storey.level}, ${storey.name}`,
-    occupancy(storey, filtered),
-    storey.awaiting && `${storey.awaiting} waiting for you`,
-    storey.finished && `${storey.finished} finished, unread`,
-    storey.stale && `${storey.stale} disconnected`,
-    storey.lastObservedAt && `last seen ${seenAt(storey.lastObservedAt)}`,
-  ].filter(Boolean).join(". ");
-}
-
-function bayLight(bay: Bay) {
-  if (bay.stale) return "stale";
-  if (bay.notice === "attention") return "awaiting";
-  return bay.state === "Working" || bay.state === "Planning" ? "lit" : "dim";
-}
-
-function Signals({ awaiting, finished }: { awaiting: number; finished: number }) {
-  return (
-    <span className="tower-signals">
-      {awaiting > 0 && <b className="signal-question">? {awaiting}</b>}
-      {finished > 0 && <b className="signal-finished">! {finished}</b>}
-    </span>
-  );
-}
 
 function Desk({ bay, parent, visit }: { bay: Bay; parent?: string; visit: () => void }) {
   const { worker } = bay;
@@ -88,9 +39,7 @@ export function TowerView({ game, client }: { game: Phaser.Game; client: OfficeC
   const [storeyId, setStoreyId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
-  const [viewport, setViewport] = useState({ top: 0, height: 600 });
-  const frame = useRef<HTMLDivElement>(null);
-  const shaft = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDialogElement>(null);
   const visible = open && live.towerEnabled;
 
   useEffect(() => {
@@ -112,13 +61,14 @@ export function TowerView({ game, client }: { game: Phaser.Game; client: OfficeC
   }, [game, client]);
 
   useLayoutEffect(() => {
-    if (!visible) return;
-    const previousFocus = document.activeElement as HTMLElement | null;
+    const dialog = frame.current;
+    if (!visible || !dialog) return;
     setRoomInput(game, false);
-    shaft.current?.focus();
+    dialog.showModal();
+    dialog.querySelector<HTMLElement>("[role=listbox]")?.focus();
     return () => {
+      dialog.close();
       setRoomInput(game, true);
-      previousFocus?.focus();
     };
   }, [visible, game]);
 
@@ -127,40 +77,17 @@ export function TowerView({ game, client }: { game: Phaser.Game; client: OfficeC
   const storeys = findStoreys(building, query);
   const selected = storeys.find((storey) => storey.id === storeyId) ?? storeys[0];
   const selectedIndex = selected ? storeys.indexOf(selected) : -1;
-  const carIndex = storeys.findIndex((storey) => storey.id === live.selectedProjectId);
-  const hasRows = storeys.length > 0;
-  const waiting = whoNeedsMe(buildings);
+  const waiting = visible && live.state ? whoNeedsMe(buildings, live.state.workers) : [];
   const preferences = live.state?.preferences;
   const filtered = Boolean(preferences && (preferences.soloGroupId || preferences.soloProjectId ||
     preferences.hideCompleted || preferences.hideInactive || preferences.attentionOnly));
-  const rows = visibleRows(storeys.length, viewport.top, viewport.height, storeyHeight);
-
-  useLayoutEffect(() => {
-    const element = shaft.current;
-    if (!visible || !element) return;
-    const measure = () => setViewport({ top: element.scrollTop, height: element.clientHeight });
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [visible, hasRows]);
-
-  useLayoutEffect(() => {
-    const element = shaft.current;
-    if (!visible || !element || selectedIndex < 0) return;
-    const top = selectedIndex * storeyHeight;
-    if (top < element.scrollTop) element.scrollTop = top;
-    else if (top + storeyHeight > element.scrollTop + element.clientHeight)
-      element.scrollTop = top + storeyHeight - element.clientHeight;
-  }, [visible, selectedIndex]);
 
   if (!visible) return null;
 
-  async function travel(action: () => Promise<unknown>) {
+  async function travel(action: () => Promise<boolean>) {
     setError("");
     try {
-      await action();
-      setOpen(false);
+      if (await action()) setOpen(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not reach that floor.");
     }
@@ -174,7 +101,7 @@ export function TowerView({ game, client }: { game: Phaser.Game; client: OfficeC
       ArrowDown: selectedIndex + 1,
       PageUp: selectedIndex - 5,
       PageDown: selectedIndex + 5,
-      ...(event.target === shaft.current ? { Home: 0, End: storeys.length - 1 } : {}),
+      ...(event.target instanceof HTMLInputElement ? {} : { Home: 0, End: storeys.length - 1 }),
     };
     if (event.key === "Enter" && selected) {
       event.preventDefault();
@@ -187,25 +114,14 @@ export function TowerView({ game, client }: { game: Phaser.Game; client: OfficeC
   }
   function onKeyDown(event: React.KeyboardEvent) {
     const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement;
-    if (event.key === "Escape" || (event.key.toLowerCase() === "t" && !typing &&
-        !event.metaKey && !event.ctrlKey && !event.altKey)) {
+    if (event.key.toLowerCase() === "t" && !typing && !event.metaKey && !event.ctrlKey && !event.altKey) {
       event.preventDefault();
       setOpen(false);
     }
-    if (event.key !== "Tab") return;
-    const nodes = [...(frame.current?.querySelectorAll<HTMLElement>(focusable) ?? [])];
-    const edge = event.shiftKey ? nodes[0] : nodes.at(-1);
-    if (document.activeElement !== edge) return;
-    event.preventDefault();
-    (event.shiftKey ? nodes.at(-1) : nodes[0])?.focus();
   }
 
-  const shown = storeys
-    .map((storey, index) => ({ storey, index }))
-    .filter(({ index }) => (index >= rows.start && index < rows.end) || index === selectedIndex);
-
   return (
-    <div className="tower" role="dialog" aria-modal="true" aria-label="Tower" ref={frame} onKeyDown={onKeyDown}>
+    <dialog className="tower" aria-label="Tower" ref={frame} onCancel={() => setOpen(false)} onKeyDown={onKeyDown}>
       <header>
         <h1>{building?.name ?? "Tower"}</h1>
         {buildings.length > 1 && (
@@ -258,56 +174,17 @@ export function TowerView({ game, client }: { game: Phaser.Game; client: OfficeC
         <main>
           <section className="tower-section">
             <div className="tower-roof" aria-hidden="true" />
-            {hasRows ? (
-              <div
-                className="tower-storeys"
-                role="listbox"
-                tabIndex={0}
-                aria-label={`Floors in ${building.name}`}
-                aria-activedescendant={selected && `storey-${selected.id}`}
-                ref={shaft}
+            {selected ? (
+              <TowerFloors
+                label={`Floors in ${building.name}`}
+                storeys={storeys}
+                selected={selected}
+                hereId={live.selectedProjectId}
+                filtered={filtered}
+                onSelect={(storey) => setStoreyId(storey.id)}
+                onEnter={(storey) => void enter(storey)}
                 onKeyDown={browse}
-                onScroll={(event) => {
-                  const { scrollTop: top, clientHeight: height } = event.currentTarget;
-                  setViewport({ top, height });
-                }}
-              >
-                <div className="tower-height" role="presentation" style={{ height: storeys.length * storeyHeight }}>
-                  <div className="tower-shaft" aria-hidden="true">
-                    {carIndex >= 0 && (
-                      <i style={{ transform: `translateY(${carIndex * storeyHeight}px)` }} />
-                    )}
-                  </div>
-                  {shown.map(({ storey, index }) => (
-                    <div
-                      key={storey.id}
-                      id={`storey-${storey.id}`}
-                      role="option"
-                      aria-selected={storey === selected}
-                      aria-setsize={storeys.length}
-                      aria-posinset={index + 1}
-                      aria-label={describe(storey, filtered) + (index === carIndex ? ". You are here" : "")}
-                      className="tower-storey"
-                      style={{ top: index * storeyHeight, height: storeyHeight }}
-                      onClick={() => setStoreyId(storey.id)}
-                      onDoubleClick={() => void enter(storey)}
-                    >
-                      <span className="tower-level">{floorNumber(storey.level)}</span>
-                      <span className="tower-name">
-                        <b>{storey.name}</b>
-                        <small>{occupancy(storey, filtered)}{index === carIndex && " · You are here"}</small>
-                      </span>
-                      <span className="tower-bays">
-                        {storey.bays.slice(0, 16).map((bay) => (
-                          <i key={bay.worker.id} className={bayLight(bay)} />
-                        ))}
-                        {storey.bays.length > 16 && <small>+{storey.bays.length - 16}</small>}
-                      </span>
-                      <Signals awaiting={storey.awaiting} finished={storey.finished} />
-                    </div>
-                  ))}
-                </div>
-              </div>
+              />
             ) : (
               <p className="tower-none" role="status">No floor or worker matches “{query}”.</p>
             )}
@@ -317,14 +194,15 @@ export function TowerView({ game, client }: { game: Phaser.Game; client: OfficeC
               <section aria-label="Who needs me">
                 <h2>Who needs me</h2>
                 <ul className="tower-waiting">
-                  {waiting.map(({ building: home, storey, bay }) => (
-                    <li key={bay.worker.id}>
-                      <button onClick={() => void visit(bay.worker)}>
+                  {waiting.map(({ worker, place }) => (
+                    <li key={worker.id}>
+                      <button onClick={() => void visit(worker)}>
                         <b className="signal-question">?</b>
                         <span>
-                          {bay.worker.name}
+                          {worker.name}
                           <small>
-                            {home !== building && `${home.name}, `}{storey.name} · since {seenAt(bay.worker.since)}
+                            {place && place.building !== building && `${place.building.name}, `}
+                            {place?.storey.name ?? "No project"} · since {seenAt(worker.since)}
                           </small>
                         </span>
                       </button>
@@ -358,6 +236,6 @@ export function TowerView({ game, client }: { game: Phaser.Game; client: OfficeC
         </main>
       )}
       <footer>Arrows choose a floor · Enter goes there · Esc returns</footer>
-    </div>
+    </dialog>
   );
 }

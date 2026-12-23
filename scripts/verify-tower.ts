@@ -76,6 +76,9 @@ try {
     await page.keyboard.press("t");
     await tower.getByText("No floors yet").waitFor();
     assert.equal(await tower.getByRole("option").count(), 0);
+    await page.keyboard.press("Escape");
+    await tower.waitFor({ state: "detached" });
+    await pressInRoom("t");
     await tower.getByRole("button", { name: "Set up a connection" }).click();
     await page.getByText("Import local Codex sessions").first().waitFor();
     assert.equal(await tower.count(), 0);
@@ -149,9 +152,31 @@ try {
     await pressInRoom("t");
     for (let i = 0; i < 15; i++) {
       await page.keyboard.press("Tab");
-      assert.ok(await page.evaluate(() => Boolean(document.activeElement?.closest(".tower"))));
+      // A native dialog passes through the body when Tab wraps round.
+      assert.ok(await page.evaluate(() =>
+        document.activeElement === document.body || Boolean(document.activeElement?.closest(".tower"))));
     }
+    await tower.getByRole("heading", { level: 1 }).click();
     await page.keyboard.press("Escape");
+    await tower.waitFor({ state: "detached" });
+  });
+  await check("On a phone the Tower button is clear of the worker card", async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: "screenshots/tower-hud-390x844.png" });
+    await page.mouse.click(330, 144);
+    await tower.waitFor();
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({ width: 1440, height: 900 });
+  });
+  await check("The tower is visible in full screen", async () => {
+    await page.locator(".game-accessibility button", { hasText: /full/i }).first().evaluate((button: HTMLElement) => button.click());
+    await page.waitForFunction(() => Boolean(document.fullscreenElement));
+    await pressInRoom("t");
+    assert.ok(await page.evaluate(() =>
+      Boolean(document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest(".tower"))));
+    await tower.getByRole("button", { name: "Back to floor" }).click();
+    await page.evaluate(() => document.exitFullscreen());
   });
   await check("Sixty floors stay light and reachable", async () => {
     for (let order = 3; order < 60; order++)

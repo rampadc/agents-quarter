@@ -24,6 +24,12 @@ const tabs: Array<[Tab, string]> = [
   ["settings", "Settings"],
   ["connect", "Connections"],
 ];
+const tabFor: Record<string, Tab | undefined> = {
+  floors: "offices",
+  connections: "connect",
+  attention: "crew",
+  notifications: "crew",
+};
 export function GameMenu({
   game,
   client,
@@ -64,22 +70,11 @@ export function GameMenu({
         setTab("crew");
       }
       if (key === "menu-close") setOpen(false);
-      if (key === "floors") {
-        setTab("offices");
+      const target = tabFor[key];
+      if (target) {
+        setTab(target);
         setEditor(null);
         setInspectId(null);
-        setOpen(true);
-      }
-      if (key === "connections") {
-        setTab("connect");
-        setEditor(null);
-        setInspectId(null);
-        setOpen(true);
-      }
-      if (key === "attention" || key === "notifications") {
-        setInspectId(null);
-        setEditor(null);
-        setTab("crew");
         setOpen(true);
       }
     };

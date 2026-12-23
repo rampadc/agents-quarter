@@ -443,8 +443,8 @@ export class HudScene extends Phaser.Scene {
 
     if (this.navigation.towerEnabled)
       this.button(
-        mobile ? margin : menuX,
-        mobile ? margin + 88 : margin + 54,
+        menuX,
+        margin + (mobile ? 108 : 54),
         menuWidth,
         "tower",
         "Tower",
@@ -454,7 +454,7 @@ export class HudScene extends Phaser.Scene {
     const unread = this.world.observation?.workers.filter(hasUnreadCompletion) ?? [];
     if (unread.length) {
       const nx = mobile ? elevatorX : menuX;
-      const ny = margin + 110;
+      const ny = margin + (mobile && this.navigation.towerEnabled ? 164 : 110);
       const nw = mobile ? elevatorWidth : menuWidth + elevatorWidth + 8;
       const notice = this.add.rectangle(nx, ny, nw, 34, 0x345b96).setOrigin(0).setStrokeStyle(1, 0x8bbcf4).setInteractive({useHandCursor:true});
       this.ui.add(notice);

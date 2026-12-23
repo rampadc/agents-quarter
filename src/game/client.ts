@@ -254,6 +254,7 @@ export class OfficeClient {
     }
   }
   setScope(id: string | null) {
+    this.trip++;
     this.publish({
       scopeId: id,
       selectedProjectId:
@@ -282,11 +283,11 @@ export class OfficeClient {
   }
   /** Resolves false when a later floor choice overtook this one. */
   async enterProject(id: string): Promise<boolean> {
-    const trip = ++this.trip;
     const state = this.snapshot.state || this.snapshot.config;
     const project = state?.projects.find((p) => p.id === id);
     if (!project?.groupId || project.ignored || project.visibility === "excluded")
       throw new Error("Include and assign this project before entering it.");
+    const trip = ++this.trip;
     if (project.visibility === "hidden")
       await this.mutate("projects/visibility", {ids: [project.id], visibility: "visible"}, "PATCH");
     if (
@@ -319,12 +320,13 @@ export class OfficeClient {
     );
     if (project) await this.enterProject(project.id);
   }
-  async focus(worker: OfficeWorker) {
+  async focus(worker: OfficeWorker): Promise<boolean> {
     if (worker.projectId) {
-      if (!(await this.enterProject(worker.projectId))) return;
+      if (!(await this.enterProject(worker.projectId))) return false;
     } else this.setScope(worker.groupId);
     this.game.events.emit("office-focus", worker.id);
     this.game.events.emit("room-control", "menu-close");
+    return true;
   }
   clearError() {
     this.publish({ error: null });

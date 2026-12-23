@@ -75,5 +75,4 @@ All 69 automated tests and the production build passed. Geometry tests cover all
 `npm run check` runs lint, types, module boundaries, unit tests, the dependency audit, the Tower browser check and Semgrep at the same time. CI runs the same command on `dev`, `main` and every pull request.
 
 - `eslint-suppressions.json` counts lint faults that predate the config. New faults fail. After fixing an old one, run `npx eslint . --prune-suppressions`.
-- `.dependency-cruiser.js` holds the module boundaries. The service never imports the page, the page imports only types from the service, and the rule modules never load Phaser or React.
 - Files stay under 400 lines, apart from the older ones listed in the suppressions.
