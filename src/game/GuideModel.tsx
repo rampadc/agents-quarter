@@ -21,6 +21,7 @@ export function GuideModel({ client, projectId, place, worker, preset, reason, p
   const [answer, setAnswer] = useState<GuideAnswer | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [changingGrant, setChangingGrant] = useState(false);
   const scope = { projectId, workerId: worker?.id ?? null };
   const grant = projectId ?? "lobby";
   // Leaving, or anything that remounts this, cancels the question and makes its answer unwelcome.
@@ -33,7 +34,7 @@ export function GuideModel({ client, projectId, place, worker, preset, reason, p
       (latest) => { if (!here.signal.aborted) setStatus(latest); },
       (failure) => { if (!here.signal.aborted) setError(failureText(failure)); },
     );
-    return () => here.abort();
+    return () => visit.current?.abort();
   }, [client]);
 
   async function attempt<T>(action: (signal: AbortSignal) => Promise<T>, done: (result: T) => void) {
@@ -51,15 +52,32 @@ export function GuideModel({ client, projectId, place, worker, preset, reason, p
   const allowed = Boolean(status?.grants.includes(grant));
   const subject = worker ? `${worker.name}'s desk` : place;
   const readRecords = () => attempt((signal) => client.request<Preview>("guide/preview", { ...scope, preset }, "POST", signal), setPreview);
-  const setGrant = (on: boolean) => attempt(
-    (signal) => client.request<Pick<Status, "grants">>("guide/grants", { scope: grant, allowed: on }, "PATCH", signal),
-    ({ grants }) => setStatus((current) => current && { ...current, grants }),
-  );
+  /** Taking access away also cancels a waiting question and clears everything written with it. */
+  function withdraw() {
+    visit.current!.abort();
+    visit.current = new AbortController();
+    setBusy(false);
+    setAnswer(null);
+    setPreview(null);
+    setQuestion("");
+  }
+  async function setGrant(on: boolean) {
+    setError("");
+    if (!on) withdraw();
+    const { signal } = visit.current!;
+    setChangingGrant(true);
+    await attempt(
+      () => client.request<Pick<Status, "grants">>("guide/grants", { scope: grant, allowed: on }, "PATCH", signal),
+      ({ grants }) => setStatus((current) => current && { ...current, grants }),
+    );
+    if (!signal.aborted) setChangingGrant(false);
+  }
   async function ask() {
     if (!provider || !plan?.effective || busy) return;
     setBusy(true);
     setAnswer(null);
     setError("");
+    const { signal: asking } = visit.current!;
     const limit = AbortSignal.timeout((provider.timeoutSeconds + 10) * 1000);
     await attempt(
       (signal) => client.request<GuideAnswer>("guide/ask", { ...scope, question, preset, expected: plan.effective, seen: preview?.seen ?? null }, "POST", AbortSignal.any([signal, limit])),
@@ -68,8 +86,9 @@ export function GuideModel({ client, projectId, place, worker, preset, reason, p
         if (!reply.answered && reply.reason === "changed" && preview) void readRecords();
       },
     );
+    if (asking.aborted) return;
     await attempt((signal) => client.request<Status>("guide", undefined, "GET", signal), setStatus);
-    if (!visit.current!.signal.aborted) setBusy(false);
+    if (!asking.aborted) setBusy(false);
   }
 
   return (
@@ -89,7 +108,7 @@ export function GuideModel({ client, projectId, place, worker, preset, reason, p
               <dt>Sent to</dt><dd>{provider.host}, on this computer</dd>
             </dl>
             <label className="guide-grant">
-              <input type="checkbox" checked={allowed} onChange={(event) => { setError(""); void setGrant(event.target.checked); }} />
+              <input type="checkbox" checked={allowed} disabled={changingGrant} onChange={(event) => void setGrant(event.target.checked)} />
               Let the model read {projectId ? place : "the totals for each floor"}
             </label>
             {allowed && plan!.effective && (

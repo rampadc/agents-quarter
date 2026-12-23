@@ -19,6 +19,8 @@ const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ?
 /** Answers from the records alone. No model is involved. */
 export function GuideAnswers({ client, state, buildings, projectId, place, onInspect, onVisit }: Props) {
   const [asked, setAsked] = useState<keyof typeof questions | null>(null);
+  /** Counts presses, so asking the same question again reads it again. */
+  const [round, setRound] = useState(0);
   const [answer, setAnswer] = useState<Answer>({});
   const [error, setError] = useState("");
   const visitKey = `guide:${projectId ?? "building"}`;
@@ -48,14 +50,16 @@ export function GuideAnswers({ client, state, buildings, projectId, place, onIns
       }
     }, Math.max(0, nextRead.current - performance.now()));
     return () => clearTimeout(timer);
-  }, [asked, client, firstSince, mark, projectId, state, visitKey]);
+  }, [asked, round, client, firstSince, mark, projectId, state, visitKey]);
   useEffect(() => () => { sequence.current = -1; }, []);
   const choose = (key: keyof typeof questions) => {
     sequence.current++;
     nextRead.current = 0;
-    setAnswer({});
+    // The same question keeps its answer on screen until the new one arrives.
+    if (key !== asked) setAnswer({});
     setError("");
     setAsked(key);
+    setRound((count) => count + 1);
   };
   const { changed, together } = answer;
   const solo = Boolean(state.preferences.soloGroupId || state.preferences.soloProjectId);
@@ -72,6 +76,7 @@ export function GuideAnswers({ client, state, buildings, projectId, place, onIns
       </div>
       <div aria-live="polite" className="guide-answer">
         {error && <p role="alert">{error}</p>}
+        {asked && asked !== "needs" && !error && !changed && !together && <p role="status">Reading the records…</p>}
         {asked === "needs" && (
           <>
             <p><b>{waiting.length ? `${plural(waiting.length, "worker")} waiting for you` : "Nobody is waiting for you"}</b>{projectId ? ` on ${place}` : solo ? " in your solo view, which leaves out other offices" : " in the building"}.

@@ -74,7 +74,8 @@ export function GuideDock({ game, client }: { game: Phaser.Game; client: OfficeC
   return (
     <>
       <button className="guide-chip" onClick={(event) => { returnTo.current = event.detail ? null : event.currentTarget; setOpen(true); }}>
-        <b>{preferences.name}</b> {profile.role} · {presetLabels[profile.preset]}
+        <span><b>{preferences.name}</b>, your companion</span>
+        <span>{profile.role} · {presetLabels[profile.preset]}</span>
       </button>
       {visible && (
         <dialog className="guide" aria-label={preferences.name} ref={frame} onCancel={() => setOpen(false)}>

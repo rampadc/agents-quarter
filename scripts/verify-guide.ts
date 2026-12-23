@@ -46,7 +46,7 @@ try {
       await go(floor);
       seen.push((await chip.innerText()).replace(/\s+/g, " "));
     }
-    assert.deepEqual(seen, ["Juno Pair reviewer · Standard", "Juno Design reviewer · Deep", "Juno Incident scribe · Deep", "Juno Concierge · Quick"]);
+    assert.deepEqual(seen, ["Pair reviewer · Standard", "Design reviewer · Deep", "Incident scribe · Deep", "Concierge · Quick"].map((role) => `Juno, your companion ${role}`));
     assert.equal(sent.length, 0);
   });
   await check("The three questions are answered from the records, with evidence", async () => {
@@ -86,6 +86,64 @@ try {
     assert.match(await dialog.locator(".guide-reply").innerText(), /Written by small, medium effort/);
     assert.deepEqual(sent.map(({ model, effort, maxOutputTokens }) => [model, effort, maxOutputTokens]), [["small", "medium", 768]]);
     await page.screenshot({ path: "screenshots/guide-1440x900.png" });
+    await shut();
+  });
+  await check("Asking the same question again keeps an answer on screen", async () => {
+    await go("orchid");
+    await open();
+    for (const [name, expected] of [["What changed?", /4 changes in the last 24 hours/], ["Who worked together?", /and .* · 2 times/]] as const) {
+      const button = dialog.getByRole("button", { name });
+      await button.click();
+      await dialog.getByText(expected).waitFor();
+      let reads = 0;
+      const count = (request: { url(): string }) => { if (/guide\/(changed|together)/.test(request.url())) reads++; };
+      page.on("request", count);
+      await button.click();
+      assert.match(await dialog.locator(".guide-answer").innerText(), expected);
+      await page.waitForTimeout(400);
+      page.off("request", count);
+      assert.ok(reads > 0, "the second press read nothing");
+      assert.match(await dialog.locator(".guide-answer").innerText(), expected);
+    }
+    await shut();
+  });
+  await check("Taking access away clears the answer, the records and the draft, and stops a waiting question", async () => {
+    const access = dialog.getByLabel("Let the model read Orchid");
+    const normal = reply;
+    await go("orchid");
+    await open();
+    await question().fill("Who is stuck?");
+    await dialog.getByText("See what is sent with it").click();
+    await dialog.getByText(/waiting for a reply: Which fixture/).waitFor();
+    await dialog.getByRole("button", { name: "Ask with Standard" }).click();
+    await dialog.locator(".guide-reply").waitFor();
+    await access.click();
+    await question().waitFor({ state: "detached" });
+    assert.doesNotMatch(await dialog.locator(".guide-model").innerText(), /waiting for a reply|Written by|Which fixture/);
+    await access.click();
+    await question().waitFor();
+    assert.equal(await question().inputValue(), "");
+    assert.equal(await dialog.locator(".guide-reply").count(), 0);
+
+    let release!: (late: Completion) => void;
+    let stopped = false;
+    reply = (signal) => new Promise((done) => { release = done; signal.addEventListener("abort", () => { stopped = true; }); });
+    await question().fill("Slow question");
+    await dialog.getByRole("button", { name: "Ask with Standard" }).click();
+    await page.waitForTimeout(200);
+    await access.click();
+    await question().waitFor({ state: "detached" });
+    await access.click();
+    await question().waitFor();
+    release({ text: "WITHDRAWN ANSWER", outputTokens: 5, truncated: false });
+    await page.waitForTimeout(400);
+    assert.equal(stopped, true);
+    assert.doesNotMatch(await dialog.innerText(), /WITHDRAWN|Slow question|cancelled/);
+    reply = normal;
+    await question().fill("Who is stuck?");
+    await dialog.getByRole("button", { name: "Ask with Standard" }).click();
+    await dialog.getByText("A is waiting for a reply [1].").waitFor();
+    sent.length = 1;
     await shut();
   });
   await check("A failed question says so, and closing returns you to where you were", async () => {
@@ -147,7 +205,7 @@ try {
     await shut();
     await openPage();
     await go("relay");
-    assert.match(await chip.innerText(), /Wasd\s+Incident scribe · Deep/);
+    assert.match(await chip.innerText(), /Wasd, your companion\s+Incident scribe · Deep/);
   });
   await check("New work is counted since you last asked", async () => {
     await go(null);
