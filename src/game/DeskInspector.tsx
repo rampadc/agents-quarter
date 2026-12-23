@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import type { EventRecord } from "../../server/domain";
+import type { SharedHistory as Pair } from "../../server/shared-history";
 import type { OfficeClient, OfficeState, OfficeWorker } from "./client";
+import { SharedHistory } from "./SharedHistory";
 import { displayWorkerState } from "./simulation";
 import { readVisit, saveVisit } from "./visits";
 import {
@@ -8,7 +10,7 @@ import {
   type VisitMark,
 } from "./worker-details";
 
-type History = { worker: OfficeWorker; events: EventRecord[]; more?: boolean; fresh?: number };
+type History = { worker: OfficeWorker; events: EventRecord[]; more?: boolean; fresh?: number; together?: Pair[] };
 const compare = ({ events, more = false, fresh = 0 }: History, mark: VisitMark | null) => sinceLastVisit(events, more, fresh, mark);
 type Props = {
   client: OfficeClient;
@@ -216,6 +218,8 @@ export function DeskInspector(props: Props) {
         <button key={child.id} onClick={() => onInspect(child.id)}>{child.name} · {displayWorkerState(child)}</button>
       ))}
       {!worker.parentId && delegated.length === 0 && <p className="menu-note">No parent or delegated workers observed.</p>}
+      <h3>Worked together</h3>
+      {history && <SharedHistory worker={worker} pairs={history.together ?? []} privacy={privacy} onInspect={onInspect} />}
       <h3>Event history</h3>
       {error && <p role="alert">Could not load history: {error}</p>}
       {history?.events.length === 0 && <p className="menu-empty">No retained events for this agent. New activity will appear here.</p>}

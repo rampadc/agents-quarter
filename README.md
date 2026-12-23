@@ -21,7 +21,7 @@ Tower view also lets you walk. You and a companion step out of the lift on each 
 
 ### Read a desk
 
-Open **History** on a worker's card to see what is known about them, how long ago it was observed, and what the source did not report. New events since your last visit are marked. Your place is kept in this browser only. Opening a worker never marks anything as read. Finished work from sources other than Codex now waits until you press **Dismiss update**.
+Open **History** on a worker's card to see what is known about them, how long ago it was observed, and what the source did not report. New events since your last visit are marked. Your place is kept in this browser only. **Worked together** counts messages, delegations and subagent starts between two workers in the same project and lists the event behind each one. Opening a worker never marks anything as read. Finished work from sources other than Codex now waits until you press **Dismiss update**.
 
 For a production build, run `npm run build` and `npm start`, then open [port 4310](http://127.0.0.1:4310).
 

@@ -838,4 +838,6 @@ body {
 .event-journal small { overflow-wrap: anywhere; line-height: 1.5; }
 .desk-stale { margin: 14px 0; padding: 12px 16px; border: 2px dashed #8b6a4a; background: #eadbbd; }
 .desk-missing { font-style: italic; }
+.desk-pair { margin: 8px 0; }
+.desk-pair summary { cursor: pointer; min-height: 32px; line-height: 32px; }
 .desk-new { margin-left: 8px; padding: 1px 6px; background: #263d60; color: #fff; font-size: 11px; }

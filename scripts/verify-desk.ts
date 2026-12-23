@@ -40,6 +40,23 @@ try {
     await dialog.getByRole("button", { name: "Parent · A" }).click();
     await dialog.getByRole("heading", { name: "A", exact: true }).waitFor();
   });
+  await check("A and B worked together twice, with the event behind each, from either desk", async () => {
+    for (const [name, other] of [["A", "B"], ["B", "A"]]) {
+      await inspect(name);
+      const pair = dialog.locator(".desk-pair");
+      assert.equal(await pair.count(), 1);
+      assert.equal((await pair.locator("summary").innerText()).trim(), `Worked together 2 times · ${other}`);
+      await pair.locator("summary").focus();
+      await page.keyboard.press("Enter");
+      assert.deepEqual(await pair.locator("li b").allInnerTexts(), ["B sent a message to A", "A delegated work to B"]);
+      assert.deepEqual(await pair.locator("li small").allInnerTexts(), ["Observed · event 05", "Observed · event 02"]);
+      await refresh();
+      assert.ok(await pair.getByRole("button", { name: `Open ${other}` }).isVisible(), "a refresh keeps the list open");
+    }
+    await inspect("C");
+    assert.equal(await dialog.locator(".desk-pair").count(), 0);
+    await inspect("B");
+  });
   await check("Opening A and B twice marks nothing as read", async () => {
     for (const name of ["A", "B", "A", "B"]) await inspect(name);
     assert.equal(worker("B").completion?.unread, true);

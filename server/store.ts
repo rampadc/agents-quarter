@@ -36,6 +36,7 @@ import {
   stableId,
   workerId,
 } from "./domain";
+import { exchangeTypes, pairExchanges, toExchange, type SharedHistory } from "./shared-history";
 import { applyEvent, isLater } from "./transitions";
 
 const schema = `
@@ -130,6 +131,8 @@ export class ApiError extends Error {
 }
 
 const historyPage = 100;
+const projectOf = ({ projectId, adjustments }: Worker) => (adjustments.projectId === undefined ? projectId : adjustments.projectId);
+const isExchange = `json_extract(data, '$.type') IN (${exchangeTypes.map((type) => `'${type}'`).join(", ")})`;
 
 export class Store {
   readonly db: Database.Database;
@@ -170,6 +173,8 @@ export class Store {
           "This database was created by a newer version of Agents Quarter.",
         );
       }
+      // An earlier version can still open the database, so this needs no new version number.
+      this.db.exec(`CREATE INDEX IF NOT EXISTS events_exchanges ON events(occurred_at DESC) WHERE ${isExchange}`);
     });
     migration.immediate();
     const completionTrackingSince = this.get<string>("settings", "completionTrackingSince");
@@ -931,7 +936,7 @@ export class Store {
       const project = projects.find((entry) => entry.id === projectId);
       return projectId && (!project?.groupId || project.ignored || project.visibility !== "visible");
     };
-    const projectId = worker.adjustments.projectId === undefined ? worker.projectId : worker.adjustments.projectId;
+    const projectId = projectOf(worker);
     if (privateProject(worker.projectId) || privateProject(projectId) || (!projectId && worker.type !== "employee")) return;
     return worker;
   }
@@ -970,7 +975,44 @@ export class Store {
       fresh: since === undefined ? 0 : (this.db.prepare(`SELECT count(*) AS total FROM events WHERE worker_id = ?
         AND (project_id IS NULL OR project_id NOT IN (SELECT value FROM json_each(?)))
         AND json_extract(data, '$.receivedAt') > ?`).get(id, JSON.stringify(privateProjects), since) as { total: number }).total,
+      together: before === undefined ? this.sharedHistory(id, projects, privateProjects, preferences) : [],
     };
+  }
+
+  /** Works out pairs from the kept events every time, so hiding, purging and retention need no clean-up here. */
+  private sharedHistory(
+    id: string,
+    projects: Project[],
+    privateProjects: string[],
+    preferences: Preferences,
+  ): SharedHistory[] {
+    const models = this.list<Model>("models");
+    const colleagues = new Map(this.list<Worker>("workers")
+      .filter((worker) => this.visibleWorker(worker.id, projects))
+      .map((worker) => [worker.id, worker]));
+    const rows = this.db.prepare(`SELECT data FROM events INDEXED BY events_exchanges WHERE ${isExchange}
+      AND (worker_id = ? OR json_extract(data, '$.counterpartyWorkerId') = ? OR json_extract(data, '$.type') = 'subagent.started' OR provider = 'dots')
+      AND (project_id IS NULL OR project_id NOT IN (SELECT value FROM json_each(?)))
+      ORDER BY occurred_at DESC, rowid DESC`).all(id, id, JSON.stringify(privateProjects)) as DataRow[];
+    // Where the other worker was: their last event by then, or their first one after it.
+    const whereabouts = this.db.prepare(`SELECT coalesce(
+      (SELECT project_id FROM events WHERE worker_id = ? AND occurred_at <= ? ORDER BY occurred_at DESC LIMIT 1),
+      (SELECT project_id FROM events WHERE worker_id = ? AND occurred_at > ? ORDER BY occurred_at LIMIT 1)) AS projectId`);
+    const exchanges = rows.flatMap(({ data }) => {
+      const event = this.publicEvent(JSON.parse(data) as EventRecord, preferences, (other) => colleagues.has(other));
+      const parentId = event.parentAgentId ? stableId(event.provider, event.instanceId, event.parentAgentId) : null;
+      const exchange = toExchange(event, parentId);
+      if (!exchange || (exchange.from !== id && exchange.to !== id)) return [];
+      const other = colleagues.get(exchange.from === event.workerId ? exchange.to : exchange.from);
+      if (!other || !colleagues.has(event.workerId!)) return [];
+      const at = event.occurredAt;
+      const { projectId } = whereabouts.get(other.id, at, other.id, at) as { projectId: string | null };
+      return event.projectId && event.projectId === (projectId ?? projectOf(other)) ? [exchange] : [];
+    });
+    return pairExchanges(id, exchanges).map(({ other, ...pair }) => {
+      const { name } = this.publicWorker(colleagues.get(other)!, models, projects, preferences);
+      return { ...pair, worker: { id: other, name } };
+    });
   }
 
   markWorkerRead(id: string, completionId?: string) {
