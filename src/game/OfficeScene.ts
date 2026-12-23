@@ -642,7 +642,8 @@ export class OfficeScene extends Phaser.Scene {
     for (const prefix of this.avatarTextures) {
       if (used.has(prefix)) continue;
       for (const { texture } of avatarPoses) {
-        this.anims.remove(`${prefix}-${texture}`);
+        // Removing one by key would leave it listening to the manager for good.
+        this.anims.get(`${prefix}-${texture}`)?.destroy();
         for (let frame = 0; frame < 4; frame++)
           this.textures.remove(`${prefix}-${texture}-${frame}`);
       }
