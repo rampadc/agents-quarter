@@ -1,3 +1,4 @@
+import { ZodError } from "zod";
 import { type RouteQuery, eventSchema, routeSchema } from "./domain";
 import { Store } from "./store";
 import { syncCodexProjectNames, type CodexProject } from "./project-names";
@@ -29,16 +30,40 @@ type Adapter = {
     eventsEmitted: number;
     skippedLargeLines: number;
   }>;
-  drainHookSpool(options: {
-    dataDir: string;
-    onEvent: (event: unknown) => void;
-    isExcluded: (candidate: RouteQuery) => boolean;
-  }): Promise<{
-    eventsEmitted: number;
-    eventsDiscarded: number;
-    eventsPending: number;
-  }>;
+  drainHookSpool(options: SpoolOptions): Promise<Collected>;
 };
+export type SpoolOptions = {
+  dataDir: string;
+  onEvent: (event: unknown) => void;
+  isExcluded: (candidate: RouteQuery) => boolean;
+};
+export type Collected = {
+  eventsEmitted: number;
+  eventsDiscarded: number;
+  eventsPending: number;
+};
+
+/** What every collector needs from the store: a last exclusion check and a validated way in. */
+export function collector(store: Store): Omit<SpoolOptions, "dataDir"> {
+  return {
+    isExcluded(candidate) {
+      const query = routeSchema.safeParse(candidate);
+      return (
+        query.success && store.resolve(query.data)?.visibility === "excluded"
+      );
+    },
+    onEvent(raw) {
+      const parsed = eventSchema.safeParse(raw);
+      if (!parsed.success) return;
+      try {
+        store.insertEvents([parsed.data]);
+      } catch (error) {
+        // An event the store can never accept must not hold up the ones behind it.
+        if (!(error instanceof ZodError)) throw error;
+      }
+    },
+  };
+}
 
 export async function loadCodex(
   store: Store,
@@ -88,12 +113,7 @@ export async function loadCodex(
         store.get("settings", "codex-project-catalog-health") || null,
     };
   };
-  const isExcluded = (candidate: RouteQuery) => {
-    const query = routeSchema.safeParse(candidate);
-    return (
-      query.success && store.resolve(query.data)?.visibility === "excluded"
-    );
-  };
+  const { isExcluded, onEvent } = collector(store);
   const scan = (manuallyRequested = false): Promise<unknown> => {
     if (working)
       return manuallyRequested && !workingManual
@@ -113,10 +133,6 @@ export async function loadCodex(
         checkedAt: new Date().toISOString(),
       });
       if (naming.updated) changed(cachedHealth);
-      const onEvent = (raw: unknown) => {
-        const parsed = eventSchema.safeParse(raw);
-        if (parsed.success) store.insertEvents([parsed.data]);
-      };
       const spool = await adapter.drainHookSpool({
         dataDir,
         isExcluded,

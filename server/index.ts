@@ -27,6 +27,7 @@ import {
 import { Demo } from "./demo";
 import { handleMcp, protocolVersion } from "./mcp";
 import { ApiError, Store, safeEmployeeName } from "./store";
+import { loadClaudeCode } from "./claude-code";
 import { loadCodex, type CodexHealth } from "./provider";
 
 const modes = z.enum(["real", "demo"]);
@@ -183,6 +184,7 @@ export async function createApplication(
     codexHealth = health;
     broadcast();
   });
+  const claudeCode = await loadClaudeCode(store, dataDirectory, broadcast);
 
   function state(mode?: Mode) {
     const preferences = store.preferences();
@@ -210,6 +212,15 @@ export async function createApplication(
         ),
       },
       {
+        id: "claude-code",
+        name: "Claude Code",
+        provider: "claude-code",
+        capabilities: ["session lifecycle", "tool lifecycle"],
+        detail: null,
+        configured: false,
+        failed: claudeCode.failed(),
+      },
+      {
         id: "dots",
         name: "Persistent assistants",
         provider: "dots",
@@ -227,9 +238,9 @@ export async function createApplication(
         capabilities: source.capabilities,
         detail: source.detail,
         lastSeenAt: lastVisible.get(source.provider) ?? null,
-        status: observed.some((entry) => entry.status === "connected")
+        status: !source.failed && observed.some((entry) => entry.status === "connected")
           ? "connected"
-          : observed.length || source.configured
+          : observed.length || source.configured || source.failed
             ? "disconnected"
             : "not-configured",
       };
@@ -618,6 +629,7 @@ export async function createApplication(
   const scanning = providerPolling
     ? setInterval(() => {
         void provider.scan().catch(() => undefined);
+        void claudeCode.scan().catch(() => undefined);
       }, 5000).unref()
     : undefined;
   if (providerPolling)
@@ -635,7 +647,7 @@ export async function createApplication(
     clearInterval(pruning);
     clearInterval(presenceTick);
     clearInterval(scanning);
-    await provider.wait();
+    await Promise.all([provider.wait(), claudeCode.wait()]);
     demo.close();
     store.close();
   });

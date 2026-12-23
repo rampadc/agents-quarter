@@ -131,7 +131,7 @@ export function excludedBy(manifest, candidate) {
   if (!manifest) return false
   const cwd = normalizedPath(candidate.cwd)
   const repositoryRoot = normalizedPath(candidate.repositoryRoot)
-  return manifest.sessions.some((session) => session?.provider === 'codex' && session.instanceId === INSTANCE_ID
+  return manifest.sessions.some((session) => session?.provider === (candidate.provider ?? 'codex') && session.instanceId === INSTANCE_ID
     && (session.sessionId === sessionId || session.sessionId === parentAgentId))
     || manifest.projects.some((project) => project && (project.id && project.id === projectId
       || project.paths?.some((path) => inside(cwd, path))
@@ -147,16 +147,18 @@ export function resolutionFor(event) {
   }
 }
 
-export function codexEvent({ sessionId, parentAgentId, cwd, repositoryRoot }, type, occurredAt, {
+export function observedEvent(provider, { sessionId, parentAgentId, cwd, repositoryRoot }, type, occurredAt, {
   turnId, correlationId, recipientAgentId, key, payload = {}, provenance = 'observed',
 } = {}) {
   const semanticKey = key || (type.startsWith('task.') && turnId) || occurredAt
-  const id = 'codex-' + createHash('sha256').update(JSON.stringify([
+  const id = provider + '-' + createHash('sha256').update(JSON.stringify([
     INSTANCE_ID, sessionId, type, semanticKey,
   ])).digest('hex').slice(0, 40)
   return {
-    id, version: 1, provider: 'codex', instanceId: INSTANCE_ID,
+    id, version: 1, provider, instanceId: INSTANCE_ID,
     sessionId, agentId: sessionId, parentAgentId, recipientAgentId, turnId, correlationId, type, occurredAt, provenance,
     payload: { cwd, repositoryRoot, ...payload },
   }
 }
+
+export const codexEvent = (...event) => observedEvent('codex', ...event)

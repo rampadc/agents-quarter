@@ -45,4 +45,4 @@ Click an agent or their bubble to walk over with your assistant. Choose **Inspec
 
 Import is opt-in and reads local Codex session files. Agents Tower keeps selected events and short question or completion excerpts on your machine. Turn on privacy mode before sharing your screen.
 
-[Codex setup and optional hooks](docs/integrations-codex.md) · [Local data and service](docs/backend.md) · [Verification](docs/VERIFICATION.md) · [3D asset credits](public/workstation/CREDITS.md) · [Apache-2.0 license](LICENSE)
+[Codex setup and optional hooks](docs/integrations-codex.md) · [Claude Code hooks](docs/integrations-claude-code.md) · [Local data and service](docs/backend.md) · [Verification](docs/VERIFICATION.md) · [3D asset credits](public/workstation/CREDITS.md) · [Apache-2.0 license](LICENSE)

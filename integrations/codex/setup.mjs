@@ -13,7 +13,7 @@ const MARKER = '--agent-quarter-codex-hook-v1'
 const COMMANDS = { env: '/usr/bin/env', binary: process.execPath, script: SCRIPT }
 const CONFIG_LIMIT = 1024 * 1024
 
-function quote(argument) {
+export function quote(argument) {
   return "'" + argument.replaceAll("'", "'\\''") + "'"
 }
 
