@@ -19,29 +19,21 @@ test('an earlier unread completion does not notify while the conversation has ne
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 1, 17, minute)).toISOString();
 const events = (...minutes: number[]) => minutes.map((minute) => ({ id: `e${minute}`, receivedAt: at(minute) }));
 
-test('a first visit marks nothing, and the next one counts only what arrived since', () => {
-  assert.deepEqual(sinceLastVisit(events(2, 1), false, null), { kind: 'first', count: 0 });
-  const mark = markVisit(events(2, 1), null, Date.parse(at(3)));
-  assert.deepEqual(sinceLastVisit(events(2, 1), false, mark), { kind: 'complete', count: 0 });
-  assert.deepEqual(sinceLastVisit(events(5, 4, 2, 1), false, mark), { kind: 'complete', count: 2 });
+const seenAt = (minute: number) => markVisit(events(minute), null, Date.parse(at(minute)));
+
+test('a first visit marks nothing, and the mark never moves back', () => {
+  assert.equal(sinceLastVisit(events(2, 1), false, 0, null), 'first');
+  const mark = seenAt(2);
+  assert.equal(sinceLastVisit(events(5, 2, 1), false, 1, mark), 'complete');
+  assert.deepEqual(events(5, 2, 1).map((event) => isNewSince(mark, event)), [true, false, false]);
+  assert.equal(markVisit(events(1), mark, Date.parse(at(9))).at, mark.at);
 });
 
-test('events that share an instant are told apart, and a late arrival still counts as new', () => {
-  const seen = [{ id: 'one', receivedAt: at(1) }];
-  const mark = markVisit(seen, null, Date.parse(at(1)));
-  assert.equal(isNewSince(mark, { id: 'two', receivedAt: at(1) }), true);
-  assert.equal(isNewSince(mark, seen[0]), false);
-  const next = markVisit([{ id: 'two', receivedAt: at(1) }], mark, Date.parse(at(2)));
-  assert.deepEqual([...next.ids].sort(), ['one', 'two']);
-});
-
-test('missing history is admitted instead of counted as complete', () => {
-  const mark = markVisit(events(1), null, Date.parse(at(1)));
-  assert.equal(sinceLastVisit(events(9, 8), true, mark).kind, 'partial');
-  assert.equal(sinceLastVisit(events(9, 8), false, mark).kind, 'gap');
-  assert.equal(sinceLastVisit([], false, mark).kind, 'gap');
-  const empty = markVisit([], null, Date.parse(at(1)));
-  assert.deepEqual(sinceLastVisit(events(9), false, empty), { kind: 'complete', count: 1 });
+test('news that is not loaded or no longer kept is admitted', () => {
+  assert.equal(sinceLastVisit(events(9, 1), true, 2, seenAt(1)), 'partial', 'a late arrival sits on an older page');
+  assert.equal(sinceLastVisit(events(9, 8), false, 2, seenAt(1)), 'gap');
+  assert.equal(sinceLastVisit([], false, 0, seenAt(1)), 'gap');
+  assert.equal(sinceLastVisit(events(9), false, 1, markVisit([], null, 0)), 'complete', 'nothing had been seen, so nothing was lost');
 });
 
 test('zero is reported and null is listed as missing', () => {
@@ -67,6 +59,8 @@ test('a refreshed page keeps older pages only when the two meet', () => {
   const ids = (value: { events: EventRecord[] }) => value.events.map(({ id }) => id);
   const joined = mergeHistory(history([3, 2, 1], false), history([4, 3], true));
   assert.deepEqual([ids(joined), joined.more], [['e4', 'e3', 'e2', 'e1'], false]);
+  const dropped = mergeHistory(history([3, 2, 1], false), history([3], false));
+  assert.deepEqual(ids(dropped), ['e3'], 'events the service dropped do not come back');
   const apart = mergeHistory(history([2, 1], false), history([9, 8], true));
   assert.deepEqual([ids(apart), apart.more], [['e9', 'e8'], true]);
 });

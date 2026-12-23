@@ -8,7 +8,8 @@ import {
   type VisitMark,
 } from "./worker-details";
 
-type History = { worker: OfficeWorker; events: EventRecord[]; more?: boolean };
+type History = { worker: OfficeWorker; events: EventRecord[]; more?: boolean; fresh?: number };
+const compare = ({ events, more = false, fresh = 0 }: History, mark: VisitMark | null) => sinceLastVisit(events, more, fresh, mark);
 type Props = {
   client: OfficeClient;
   workerId: string;
@@ -17,7 +18,6 @@ type Props = {
   source: Pick<OfficeState, "workers" | "integrations"> | null;
   connected: boolean;
   privacy: boolean;
-  mode: string;
   projectName: (id: string | null) => string;
   onBack: () => void;
   onInspect: (id: string) => void;
@@ -26,10 +26,10 @@ const message = (error: unknown) => (error instanceof Error ? error.message : "P
 const localTime = (instant: string) => new Date(instant).toLocaleString();
 
 /** Loads one worker's history, keeps it current and remembers how far you read. */
-function useHistory({ client, workerId, live, mode }: Props) {
+function useHistory({ client, workerId, live, source }: Props) {
   const [history, setHistory] = useState<History | null>(null);
   const [error, setError] = useState("");
-  const [mark] = useState(() => readVisit(mode, workerId));
+  const [mark] = useState(() => readVisit(workerId));
   const path = `workers/${encodeURIComponent(workerId)}/history`;
   const alive = useRef(true);
   useEffect(() => {
@@ -37,10 +37,10 @@ function useHistory({ client, workerId, live, mode }: Props) {
     return () => { alive.current = false; };
   }, []);
 
-  const heard = live ? `${live.lastObservedAt} ${live.status} ${live.completion?.unread}` : "";
+  // The office is renewed every few seconds while the menu is open, and the desk with it.
   useEffect(() => {
     let current = true;
-    client.request<History>(path).then(
+    client.request<History>(mark ? `${path}?since=${encodeURIComponent(mark.at)}` : path).then(
       (latest) => {
         if (!current) return;
         setHistory((shown) => mergeHistory(shown, latest));
@@ -54,20 +54,18 @@ function useHistory({ client, workerId, live, mode }: Props) {
       },
     );
     return () => { current = false; };
-    // `heard` stands for every change in `live` that can add history.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [client, path, heard]);
+  }, [client, path, mark, live, source]);
 
   useEffect(() => {
     if (!history) return;
     const remember = () => {
-      const unseen = sinceLastVisit(history.events, Boolean(history.more), mark).kind === "partial";
-      if (document.visibilityState === "visible" && !unseen) saveVisit(mode, workerId, markVisit(history.events, mark, Date.now()));
+      if (document.visibilityState === "visible" && compare(history, mark) !== "partial")
+        saveVisit(workerId, markVisit(history.events, mark, Date.now()));
     };
     remember();
     document.addEventListener("visibilitychange", remember);
     return () => document.removeEventListener("visibilitychange", remember);
-  }, [history, mark, mode, workerId]);
+  }, [history, mark, workerId]);
 
   async function loadOlder() {
     const last = history?.events.at(-1);
@@ -96,15 +94,16 @@ function useNow() {
 }
 
 function SinceLastVisit({ history, mark }: { history: History; mark: VisitMark | null }) {
-  const { kind, count } = sinceLastVisit(history.events, Boolean(history.more), mark);
+  const kind = compare(history, mark);
+  const count = history.fresh ?? 0;
   if (!mark || kind === "first") return <p>First visit to this desk. Changes will be marked from now on.</p>;
   const events = `${count} new event${count === 1 ? "" : "s"}`;
   return (
     <>
       <p>
-        <b>{kind === "partial" ? `At least ${events}` : count ? events : "Nothing new"}</b> since {localTime(mark.visitedAt)}.
+        <b>{count ? events : "Nothing new"}</b> since {localTime(mark.visitedAt)}.
       </p>
-      {kind === "partial" && <p className="menu-note">Load older events to reach your last visit.</p>}
+      {kind === "partial" && <p className="menu-note">Some of them are further back. Load older events to see them all.</p>}
       {kind === "gap" && <p className="menu-note">What you saw last time is no longer kept, so some changes may be missing here.</p>}
     </>
   );
@@ -163,7 +162,8 @@ export function DeskInspector(props: Props) {
   const delegated = source?.workers.filter(({ parentId }) => parentId === worker.id) ?? [];
   const session = worker.type === "subagent" ? parent?.sessionUrl : worker.sessionUrl;
   const name = providerName(worker.provider);
-  const stale = staleReason(worker, integration, connected);
+  const stale = staleReason(worker, integration, connected) ??
+    (live ? null : "This worker is not in the current office view. Everything below is the last recorded state.");
   const { reported, missing } = deskFacts(worker, privacy);
   const reason = stoppedReason(worker.status);
   const facts: Array<[string, string]> = [

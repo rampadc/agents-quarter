@@ -155,9 +155,9 @@ export class Demo {
     return this.database.office(preferences, this.baseTime + this.position);
   }
 
-  workerHistory(id: string, preferences: Preferences, before?: string) {
+  workerHistory(id: string, preferences: Preferences, page?: { before?: string; since?: string }) {
     this.advance();
-    return this.database.workerHistory(id, preferences, before);
+    return this.database.workerHistory(id, preferences, page);
   }
 
   markWorkerRead(id: string, completionId?: string) {

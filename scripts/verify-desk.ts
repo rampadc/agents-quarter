@@ -84,12 +84,14 @@ try {
     store.insertEvents(Array.from({ length: 30 }, (_, i) => shiftEvent(`d2-${i}`, "02:17", "D", "tool.started", { payload: { tool: "read" } })));
     await refresh();
     await inspect("D");
-    assert.match(await text(), /At least 100 new events/);
+    assert.match(await text(), /130 new events/);
+    assert.match(await text(), /further back/);
     await leave();
     await inspect("D");
-    assert.match(await text(), /At least 100 new events/, "an unfinished visit must not move the mark");
+    assert.match(await text(), /130 new events[^]*further back/, "an unfinished visit must not move the mark");
     await dialog.getByRole("button", { name: "Load older events" }).click();
-    await dialog.getByText("130 new events").waitFor();
+    await dialog.getByText("further back").waitFor({ state: "detached" });
+    assert.equal(await dialog.locator(".desk-new").count(), 130);
     assert.equal(await dialog.getByRole("button", { name: "Load older events" }).count(), 0);
     await leave();
     await inspect("D");
@@ -112,6 +114,15 @@ try {
     store.insertEvents([shiftEvent("found", "02:19", "D", "provider.reconnected")]);
     await refresh();
     await dialog.getByText("Codex is disconnected.").waitFor({ state: "detached" });
+  });
+  await check("A worker filtered out of the office can still be dismissed", async () => {
+    await page.evaluate(() => (window as any).__quarterClient.mutate("preferences", { hideCompleted: true }, "PATCH"));
+    await page.evaluate((id) => (window as any).__quarter.events.emit("room-control", `inspect:${id}`),
+      store.office(undefined, undefined, true).workers.find(({ name }) => name === "B")!.id);
+    await dialog.getByText("not in the current office view").waitFor();
+    await dialog.getByRole("button", { name: "Dismiss subagent update" }).click();
+    await dialog.getByRole("button", { name: "Dismiss subagent update" }).waitFor({ state: "detached" });
+    await page.evaluate(() => (window as any).__quarterClient.mutate("preferences", { hideCompleted: false }, "PATCH"));
   });
   await check("The desk fits a phone", async () => {
     await inspect("C");

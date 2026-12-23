@@ -181,10 +181,13 @@ test('worker history is paged without gaps or repeats, and says when a page is n
       // Every fourth event shares its instant with the one before.
       event(`e${i}`, 'tool.started', i % 4 === 3 ? i - 1 : i, { projectId: 'project', turnId: 'turn' })));
     const pages = [store.workerHistory(workerId!)];
-    while (pages.at(-1)!.more) pages.push(store.workerHistory(workerId!, undefined, pages.at(-1)!.events.at(-1)!.id));
+    while (pages.at(-1)!.more) pages.push(store.workerHistory(workerId!, undefined, { before: pages.at(-1)!.events.at(-1)!.id }));
     assert.deepEqual(pages.map(({ events }) => events.length), [100, 100, 5]);
     assert.equal(new Set(pages.flatMap(({ events }) => events.map(({ id }) => id))).size, 205);
-    assert.throws(() => store.workerHistory(workerId!, undefined, 'gone'), /no longer kept/);
+    assert.equal(pages[0].fresh, 0);
+    assert.equal(store.workerHistory(workerId!, undefined, { since: '2000-01-01T00:00:00.000Z' }).fresh, 205);
+    assert.equal(store.workerHistory(workerId!, undefined, { since: pages[0].events[0].receivedAt }).fresh, 0);
+    assert.throws(() => store.workerHistory(workerId!, undefined, { before: 'gone' }), /no longer kept/);
   } finally { store.close(); }
 });
 

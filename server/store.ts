@@ -936,8 +936,11 @@ export class Store {
     return worker;
   }
 
-  /** One page of retained events, newest first. `before` is the last event of the page above. */
-  workerHistory(id: string, preferences = this.preferences(), before?: string) {
+  /**
+   * One page of retained events, newest first. `before` is the last event of the page above.
+   * `fresh` counts every retained event received after `since`, on any page.
+   */
+  workerHistory(id: string, preferences = this.preferences(), { before, since }: { before?: string; since?: string } = {}) {
     const projects = this.list<Project>("projects");
     const worker = this.visibleWorker(id, projects);
     if (!worker) throw new ApiError(404, "Worker not found.");
@@ -964,6 +967,9 @@ export class Store {
       worker: { ...snapshot, parentId: worker.parentId && isVisible(worker.parentId) ? worker.parentId : null },
       events: rows.slice(0, historyPage).map((row) => this.publicEvent(JSON.parse(row.data) as EventRecord, preferences, isVisible)),
       more: rows.length > historyPage,
+      fresh: since === undefined ? 0 : (this.db.prepare(`SELECT count(*) AS total FROM events WHERE worker_id = ?
+        AND (project_id IS NULL OR project_id NOT IN (SELECT value FROM json_each(?)))
+        AND json_extract(data, '$.receivedAt') > ?`).get(id, JSON.stringify(privateProjects), since) as { total: number }).total,
     };
   }
 

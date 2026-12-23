@@ -253,7 +253,6 @@ export function GameMenu({
   const inspectSource = config ?? state;
   const inspected =
     inspectSource?.workers.find((worker) => worker.id === inspectId) ??
-    workers.find((worker) => worker.id === inspectId) ??
     null;
   const changeVisibility = (projects: Project[], visible: boolean) => {
     const visibility = visible ? "visible" : "hidden";
@@ -335,14 +334,13 @@ export function GameMenu({
           )}
           {inspectId && !editor ? (
             <DeskInspector
-              key={`${inspectId} ${privacy}`}
+              key={JSON.stringify([inspectId, privacy, projects.filter((project) => !isProjectVisible(project)).map(({ id }) => id)])}
               client={client}
               workerId={inspectId}
               live={inspected}
               source={inspectSource}
               connected={live.connected}
               privacy={privacy}
-              mode={inspectSource?.preferences.mode ?? "real"}
               projectName={projectName}
               onBack={() => setInspectId(null)}
               onInspect={setInspectId}
