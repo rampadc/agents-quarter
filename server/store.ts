@@ -131,6 +131,12 @@ export class ApiError extends Error {
 }
 
 const historyPage = 100;
+/** Changes worth telling someone about. Every tool call is not. */
+const newsTypes: Event["type"][] = [
+  "task.completed", "task.failed", "task.interrupted", "approval.requested", "agent.started", "agent.stopped",
+  "agent.delegated", "agent.message", "subagent.started", "subagent.completed",
+];
+const newsLimit = 20;
 const projectOf = ({ projectId, adjustments }: Worker) => (adjustments.projectId === undefined ? projectId : adjustments.projectId);
 const isExchange = `json_extract(data, '$.type') IN (${exchangeTypes.map((type) => `'${type}'`).join(", ")})`;
 
@@ -975,25 +981,31 @@ export class Store {
       fresh: since === undefined ? 0 : (this.db.prepare(`SELECT count(*) AS total FROM events WHERE worker_id = ?
         AND (project_id IS NULL OR project_id NOT IN (SELECT value FROM json_each(?)))
         AND json_extract(data, '$.receivedAt') > ?`).get(id, JSON.stringify(privateProjects), since) as { total: number }).total,
-      together: before === undefined ? this.sharedHistory(id, projects, privateProjects, preferences) : [],
+      together: before === undefined
+        ? this.sharedHistory(id, projects, privateProjects, preferences).map<SharedHistory>(({ workers, ...pair }) =>
+          ({ ...pair, worker: workers.find((other) => other.id !== id)! }))
+        : [],
     };
   }
 
   /** Works out pairs from the kept events every time, so hiding, purging and retention need no clean-up here. */
   private sharedHistory(
-    id: string,
+    workerId: string | null,
     projects: Project[],
     privateProjects: string[],
     preferences: Preferences,
-  ): SharedHistory[] {
+    within: string | null = null,
+  ) {
     const models = this.list<Model>("models");
     const colleagues = new Map(this.list<Worker>("workers")
       .filter((worker) => this.visibleWorker(worker.id, projects))
       .map((worker) => [worker.id, worker]));
     const rows = this.db.prepare(`SELECT data FROM events INDEXED BY events_exchanges WHERE ${isExchange}
-      AND (worker_id = ? OR json_extract(data, '$.counterpartyWorkerId') = ? OR json_extract(data, '$.type') = 'subagent.started' OR provider = 'dots')
+      AND (? IS NULL OR worker_id = ? OR json_extract(data, '$.counterpartyWorkerId') = ? OR json_extract(data, '$.type') = 'subagent.started' OR provider = 'dots')
       AND (project_id IS NULL OR project_id NOT IN (SELECT value FROM json_each(?)))
-      ORDER BY occurred_at DESC, rowid DESC`).all(id, id, JSON.stringify(privateProjects)) as DataRow[];
+      AND (? IS NULL OR project_id = ?)
+      ORDER BY occurred_at DESC, rowid DESC`)
+      .all(workerId, workerId, workerId, JSON.stringify(privateProjects), within, within) as DataRow[];
     // Where the other worker was: their last event by then, or their first one after it.
     const whereabouts = this.db.prepare(`SELECT coalesce(
       (SELECT project_id FROM events WHERE worker_id = ? AND occurred_at <= ? ORDER BY occurred_at DESC LIMIT 1),
@@ -1002,17 +1014,62 @@ export class Store {
       const event = this.publicEvent(JSON.parse(data) as EventRecord, preferences, (other) => colleagues.has(other));
       const parentId = event.parentAgentId ? stableId(event.provider, event.instanceId, event.parentAgentId) : null;
       const exchange = toExchange(event, parentId);
-      if (!exchange || (exchange.from !== id && exchange.to !== id)) return [];
+      if (!exchange || (workerId && exchange.from !== workerId && exchange.to !== workerId)) return [];
       const other = colleagues.get(exchange.from === event.workerId ? exchange.to : exchange.from);
       if (!other || !colleagues.has(event.workerId!)) return [];
       const at = event.occurredAt;
       const { projectId } = whereabouts.get(other.id, at, other.id, at) as { projectId: string | null };
       return event.projectId && event.projectId === (projectId ?? projectOf(other)) ? [exchange] : [];
     });
-    return pairExchanges(id, exchanges).map(({ other, ...pair }) => {
-      const { name } = this.publicWorker(colleagues.get(other)!, models, projects, preferences);
-      return { ...pair, worker: { id: other, name } };
-    });
+    const name = (id: string) => this.publicWorker(colleagues.get(id)!, models, projects, preferences).name;
+    return pairExchanges(exchanges).map(({ ids, ...pair }) => ({
+      ...pair,
+      workers: ids.map((id) => ({ id, name: name(id) })),
+    }));
+  }
+
+  /** The projects behind one floor, or behind every floor you can see. */
+  private floorScope(projectId: string | null) {
+    const projects = this.list<Project>("projects");
+    const privateProjects = projects
+      .filter((project) => !project.groupId || project.ignored || project.visibility !== "visible")
+      .map((project) => project.id);
+    if (projectId && (privateProjects.includes(projectId) || !projects.some((project) => project.id === projectId)))
+      throw new ApiError(404, "That floor is not available.");
+    return { projects, privateProjects };
+  }
+
+  /** Who worked together on one floor, or on every floor you can see. */
+  workedTogether(projectId: string | null, preferences = this.preferences()) {
+    const { projects, privateProjects } = this.floorScope(projectId);
+    return this.sharedHistory(null, projects, privateProjects, preferences, projectId);
+  }
+
+  /** What changed since an instant, on one floor or on every floor you can see. */
+  changedSince({ projectId, since }: { projectId: string | null; since: string | null }, preferences = this.preferences()) {
+    const { projects, privateProjects } = this.floorScope(projectId);
+    const models = this.list<Model>("models");
+    const visible = new Map(this.list<Worker>("workers").flatMap((worker) => {
+      return this.visibleWorker(worker.id, projects) ? [[worker.id, worker] as const] : [];
+    }));
+    const kept = `worker_id IN (SELECT value FROM json_each(?)) AND (? IS NULL OR project_id = ?)
+      AND (project_id IS NULL OR project_id NOT IN (SELECT value FROM json_each(?)))`;
+    const scope = [JSON.stringify([...visible.keys()]), projectId, projectId, JSON.stringify(privateProjects)];
+    const news = `${kept} AND json_extract(data, '$.type') IN (SELECT value FROM json_each(?)) AND json_extract(data, '$.receivedAt') > ?`;
+    const newsArguments = [...scope, JSON.stringify(newsTypes), since ?? ""];
+    const rows = this.db.prepare(`SELECT data FROM events WHERE ${news} ORDER BY occurred_at DESC, rowid DESC LIMIT ${newsLimit}`)
+      .all(...newsArguments) as DataRow[];
+    const total = this.db.prepare(`SELECT count(*) AS total FROM events WHERE ${news}`).get(...newsArguments) as { total: number };
+    const seen = this.db.prepare(`SELECT max(json_extract(data, '$.receivedAt')) AS at FROM events WHERE ${kept}`).get(...scope) as { at: string | null };
+    return {
+      total: total.total,
+      items: rows.map(({ data }) => {
+        const { id, type, occurredAt, payload, workerId } = this.publicEvent(JSON.parse(data) as EventRecord, preferences, () => false);
+        const worker = this.publicWorker(visible.get(workerId!)!, models, projects, preferences);
+        return { id, type, occurredAt, message: "message" in payload ? payload.message ?? null : null, worker: { id: worker.id, name: worker.name } };
+      }),
+      seenTo: seen.at,
+    };
   }
 
   markWorkerRead(id: string, completionId?: string) {

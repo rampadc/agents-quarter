@@ -4,15 +4,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mock } from "node:test";
 import { chromium } from "playwright";
+import type { GuideProvider } from "../../server/guide-provider";
 import { createApplication } from "../../server/index";
 import { clockAt, lateShift, openLateShift, shiftStart } from "../../tests/fixtures/late-shift";
 
 /** Runs the built app on synthetic data in a temporary directory. Run `npm run build` first. */
-export async function openOffice(name: string) {
+export async function openOffice(name: string, guideProvider?: GuideProvider) {
   assert.ok(existsSync("dist/index.html"), "Run npm run build first.");
   const dataDirectory = mkdtempSync(join(tmpdir(), `quarter-${name}-`));
   mock.timers.enable({ apis: ["Date"], now: shiftStart });
-  const { application, store } = await createApplication({ dataDirectory, port: 0, providerPolling: false });
+  const { application, store } = await createApplication({ dataDirectory, port: 0, providerPolling: false, guideProvider });
   await application.listen({ host: "127.0.0.1", port: 0 });
   const base = application.listeningOrigin;
   const bundled = chromium.executablePath();
@@ -37,6 +38,7 @@ export async function openOffice(name: string) {
   return {
     page,
     store,
+    dataDirectory,
     /** The room as the scene itself reports it. */
     room: () => page.evaluate(() => (window as any).__quarter.scene.getScene("office").snapshot()),
     place: () => page.evaluate(() => (window as any).__quarterClient.getSnapshot().selectedProjectId),

@@ -4,6 +4,7 @@ import React, {
   useState,
   useSyncExternalStore,
 } from "react";
+import { lights, type Light } from "./office-hours";
 import type Phaser from "phaser";
 import type { OfficeClient, OfficeWorker } from "./client";
 import type { Project } from "../../server/domain";
@@ -805,7 +806,7 @@ export function GameMenu({
                           [
                             "ambient",
                             "Ambient animation",
-                            "Animate idle avatars and office lights.",
+                            "Animate idle avatars, shared coffees and office lights.",
                           ],
                           [
                             "hideCompleted",
@@ -855,6 +856,17 @@ export function GameMenu({
                           onChange={(e) => client.setTowerEnabled(e.target.checked)}
                         />
                       </label>
+                      {live.towerEnabled && (
+                        <label className="preference-row">
+                          <span>
+                            <b>Office light</b>
+                            <small>Rooms follow the time on this computer, or a preview. Desk lamps still show only real work.</small>
+                          </span>
+                          <select aria-label="Office light" value={live.light} onChange={(e) => client.setLight(e.target.value as Light)}>
+                            {Object.entries(lights).map(([light, { label }]) => <option key={light} value={light}>{label}</option>)}
+                          </select>
+                        </label>
+                      )}
                       <label className="preference-row">
                         <span>
                           <b>Solo office</b>

@@ -106,7 +106,7 @@ const floorPoint = (x: number, y: number, height = 0): Point => {
   return [point.x, point.y - height];
 };
 
-function drawRoom({ rect, line, poly }: Paint, width: number) {
+export function drawRoom({ rect, line, poly }: Paint, width: number, day = false) {
   const diamond = (x1: number, y1: number, x2: number, y2: number): Point[] => [
     floorPoint(x1, y1), floorPoint(x2, y1), floorPoint(x2, y2), floorPoint(x1, y2),
   ];
@@ -184,21 +184,21 @@ function drawRoom({ rect, line, poly }: Paint, width: number) {
     function window(x1: number, x2: number) {
       panel(x1 - 0.1, 20, x2 + 0.1, 64, "#a27862", "#624950");
       panel(x1 - 0.025, 23, x2 + 0.025, 62, "#704f54");
-      panel(x1, 25, x2, 61, "#354761");
-      panel(x1, 26, x2, 55, "#425e7c");
-      panel(x1, 25, x2, 39, "#668297");
+      panel(x1, 25, x2, 61, day ? "#8fc3dd" : "#354761");
+      panel(x1, 26, x2, 55, day ? "#a9d6e6" : "#425e7c");
+      panel(x1, 25, x2, 39, day ? "#d3eaea" : "#668297");
       for (let building = 0, x = x1; x < x2 - 0.03; building++, x += 0.19) {
         const width = Math.min(0.1875, x2 - x);
         const tall = 32 + ((building * 29 + Math.round(x1 * 18)) % 14);
-        panel(x, 25, x + width, tall, building % 3 === 0 ? "#28334b" : "#32425c");
+        panel(x, 25, x + width, tall, building % 3 === 0 ? (day ? "#7d9aaa" : "#28334b") : day ? "#92adb8" : "#32425c");
         if (building % 2 === 0) {
           for (let h = tall - 4; h > 27; h -= 5) {
             const [lightX, lightY] = at(x + width * 0.45, h);
-            rect(lightX, lightY, 1 + (building % 4 === 0 ? 1 : 0), 1, (h + building) % 3 === 0 ? "#a5baba" : "#e2b16a");
+            rect(lightX, lightY, 1 + (building % 4 === 0 ? 1 : 0), 1, day ? "#c6dce0" : (h + building) % 3 === 0 ? "#a5baba" : "#e2b16a");
           }
         }
       }
-      for (let x = x1 + 0.12, i = 0; x < x2; x += 0.31, i++) {
+      for (let x = x1 + 0.12, i = 0; !day && x < x2; x += 0.31, i++) {
         const [px, py] = at(x, 48 + (i * 7) % 11);
         rect(px, py, 1, 1, i % 2 ? "#a6acc3" : "#d2b993");
       }
@@ -858,16 +858,19 @@ function drawNotice({ poly, rect }: Paint, attention: boolean) {
   }
 }
 
+export function addArt(scene: Phaser.Scene, name: string, width: number, height: number, x: number, y: number, draw: Illustration) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Pixel art requires a 2D canvas");
+  draw(pixelBrush(ctx, x, y));
+  scene.textures.addCanvas(name, canvas);
+}
+
 export function buildArt(scene: Phaser.Scene): void {
-  const add = (name: string, width: number, height: number, x: number, y: number, draw: Illustration) => {
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Pixel art requires a 2D canvas");
-    draw(pixelBrush(ctx, x, y));
-    scene.textures.addCanvas(name, canvas);
-  };
+  const add = (name: string, width: number, height: number, x: number, y: number, draw: Illustration) =>
+    addArt(scene, name, width, height, x, y, draw);
 
   for (const width of roomWidths) {
     add(width === roomWidth ? "room" : `room-${width}`, 720, 480, 0, 0, (paint) => drawRoom(paint, width));

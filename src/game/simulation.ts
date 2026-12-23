@@ -71,7 +71,7 @@ export type OfficeWorker = Pick<
     completion?: { message: string | null; unread: boolean; current?: boolean } | null;
   };
 
-type WorkerSignal = Pick<OfficeWorker, "status" | "provider" | "attention" | "completion">;
+export type WorkerSignal = Pick<OfficeWorker, "status" | "provider" | "attention" | "completion">;
 export type DisplayWorkerState = "Working" | "Planning" | "Stopped" | "Awaiting action";
 
 export function displayWorkerState(worker: WorkerSignal): DisplayWorkerState {

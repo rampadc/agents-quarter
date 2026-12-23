@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { key, type Point } from "../navigation";
 import { project, workerOrigins } from "./art";
+import { readGuide } from "./guide";
 import type { AvatarId } from "./simulation";
 import { createWalk, isOpen, nearestOpen, tileOf, type Walk, type WalkMap } from "./walk";
 import { roomLayout } from "./world-layout";
@@ -33,7 +34,9 @@ export class Visitors {
   private map: WalkMap | null = null;
   private walk: Walk | null = null;
   private figures: Array<{ sprite: Phaser.GameObjects.Sprite; prefix: string; last: Point; stillFor: number }> = [];
+  private lastKey?: KeyboardEvent;
   private marks!: Phaser.GameObjects.Graphics;
+  private notebook?: Phaser.GameObjects.Image;
   private held = new Set<string>();
   /** The worker being walked to, and where they were when the route was made. */
   private visit: { id: string; tile: string } | null = null;
@@ -48,9 +51,11 @@ export class Visitors {
     });
     host.game.events.on("blur", this.letGo, this);
     host.game.events.on("room-control", this.onControl, this);
+    host.game.events.on("guide-look", this.dressCompanion, this);
     host.events.once("shutdown", () => {
       host.game.events.off("blur", this.letGo, this);
       host.game.events.off("room-control", this.onControl, this);
+      host.game.events.off("guide-look", this.dressCompanion, this);
     });
   }
 
@@ -69,9 +74,12 @@ export class Visitors {
     this.marks.clear();
     for (const { sprite } of this.figures) sprite.destroy();
     this.figures = [];
+    this.notebook?.destroy();
+    this.notebook = undefined;
     if (enabled) {
+      if (this.host.textures.exists("notebook")) this.notebook = this.host.add.image(0, 0, "notebook").setOrigin(0.5, 1);
       this.figures = [
-        { prefix: this.host.dress("companion", "mara", 0x57765d) },
+        { prefix: this.host.dress("companion", "mara", readGuide().clothes) },
         { prefix: this.host.dress("visitor", "pip", 0xb95327) },
       ].map(({ prefix }) => ({
         prefix,
@@ -83,6 +91,11 @@ export class Visitors {
     }
     this.say("");
     return true;
+  }
+
+  private dressCompanion(clothes: number) {
+    const [companion] = this.figures;
+    if (companion) companion.prefix = this.host.dress("companion", "mara", clothes);
   }
 
   /** Called whenever the furniture may have changed. A new room is entered from the lift. */
@@ -158,8 +171,10 @@ export class Visitors {
       if (event.repeat) return;
       this.held.add(event.code);
       this.steer();
-    } else if (event.repeat) return;
-    else if (event.code === "Enter") this.offer()?.accept();
+    } else if (event.repeat || event === this.lastKey) return;
+    // Phaser hands over a key twice when another one arrives in the same frame.
+    this.lastKey = event;
+    if (event.code === "Enter") this.offer()?.accept();
     else if (event.code === "KeyC") this.following = !this.following;
   }
 
@@ -223,6 +238,7 @@ export class Visitors {
       if (Math.abs(across) > 0.002) sprite.setFlipX(across < 0);
       sprite.play(`${prefix}-${figure.stillFor < 0.1 ? "walk" : "idle"}`, true);
       if (this.host.calm) sprite.anims.pause();
+      if (!index) this.notebook?.setVisible(sprite.visible).setPosition(sprite.x + (sprite.flipX ? -7 : 7), sprite.y - 17).setDepth(sprite.depth + 0.5);
       if (!sprite.visible) return;
       this.marks.setDepth(1).lineStyle(2, index ? 0xe07a45 : 0x8fb594, 1).strokeEllipse(at.x, at.y, 26, 13);
     });

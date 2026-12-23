@@ -34,21 +34,21 @@ export function toExchange(
   return { id, kind, from, to, occurredAt, provenance };
 }
 
-/** Groups one worker's exchanges, newest first, by the other worker in each. */
-export function pairExchanges(workerId: string, exchanges: readonly Exchange[]) {
+/** Groups exchanges, newest first, by the two workers in each. */
+export function pairExchanges(exchanges: readonly Exchange[]) {
   const pairs = new Map<string, Exchange[]>();
   for (const exchange of exchanges) {
-    const other = exchange.from === workerId ? exchange.to : exchange.from;
-    const known = pairs.get(other);
+    const key = [exchange.from, exchange.to].sort().join(":");
+    const known = pairs.get(key);
     if (known) known.push(exchange);
-    else pairs.set(other, [exchange]);
+    else pairs.set(key, [exchange]);
   }
-  return [...pairs].map(([other, all]) => {
+  return [...pairs].map(([key, all]) => {
     // Sources can report one handover as a delegation and a start, or report the start twice.
     const start = all.filter(({ kind }) => kind === "started").at(-1);
     const delegated = all.some(({ kind, from }) => kind === "delegated" && from === start?.from);
     const firstStart = delegated ? undefined : start;
     const counted = all.filter((exchange) => exchange.kind !== "started" || exchange === firstStart);
-    return { key: [workerId, other].sort().join(":"), other, count: counted.length, exchanges: counted.slice(0, exchangeLimit) };
+    return { key, ids: [all[0].from, all[0].to] as const, count: counted.length, exchanges: counted.slice(0, exchangeLimit) };
   });
 }

@@ -13,9 +13,15 @@ browser() {
   npx --no-install vite build || return 1
   npx --no-install tsx scripts/verify-tower.ts & tower=$!
   npx --no-install tsx scripts/verify-desk.ts & desk=$!
+  npx --no-install tsx scripts/verify-guide.ts & guide=$!
+  npx --no-install tsx scripts/verify-night.ts & night=$!
+  npx --no-install tsx scripts/verify-resilience.ts & resilience=$!
   npx --no-install tsx scripts/verify-visitors.ts; visitors=$?
   wait $tower; tower=$?
-  wait $desk && [ $tower = 0 ] && [ $visitors = 0 ]
+  wait $guide; guide=$?
+  wait $night; night=$?
+  wait $resilience; resilience=$?
+  wait $desk && [ $tower = 0 ] && [ $guide = 0 ] && [ $night = 0 ] && [ $resilience = 0 ] && [ $visitors = 0 ]
 }
 # The excluded rule flags `FAIL ${name}` in our own check scripts.
 security() {

@@ -871,7 +871,7 @@ export class HudScene extends Phaser.Scene {
         "H to show or hide the HUD",
         "Space pauses motion, not agents",
         "E opens the elevator · PgUp / PgDn changes project",
-        ...(this.navigation.towerEnabled ? ["T opens the tower", "W A S D or a click walks, even while paused", "Enter looks · C sends or calls your companion"] : []),
+        ...(this.navigation.towerEnabled ? ["T opens the tower · G asks your companion", "W A S D or a click walks, even while paused", "Enter looks · C sends or calls your companion"] : []),
       ].join("\n"),
       14,
       C.ink,

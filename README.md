@@ -19,6 +19,18 @@ To see every floor at once, turn on **Office menu → Settings → Tower view** 
 
 Tower view also lets you walk. You and a companion step out of the lift on each floor. Click the floor or hold `W` `A` `S` `D` to move, and press `Enter` to look at the nearest worker or take the lift. **Walk here** on a worker's card takes you to their desk. `C` sends your companion off or calls them back. `Page Down` from the lowest floor leads to the lobby.
 
+### Work the late shift
+
+With Tower view on, rooms follow the time on this computer: daylight, dusk or night. **Office light** in the settings previews another time.
+
+A desk lamp is on only while the records show someone working there or waiting for you. A disconnected desk goes dark and says when it was last seen. When two workers who have exchanged work before do so again, live, they may share a canned coffee. That never happens for old messages, at a disconnected desk, or to someone who needs you. Turn off **Ambient animation**, or ask your system for reduced motion, and it stops.
+
+### Ask your companion
+
+Press `G`, or choose their name under the floor sign. They answer **Who needs me?**, **What changed?** and **Who worked together?** from the records on that floor, or for the whole building in the lobby, with a link to the evidence. No model is involved. You can name them, change their clothes and say what kind of work each floor does.
+
+They can also pass a question to [a model on your own computer](docs/guide.md). That is off until you set one up and allow it floor by floor.
+
 ### Read a desk
 
 Open **History** on a worker's card to see what is known about them, how long ago it was observed, and what the source did not report. New events since your last visit are marked. Your place is kept in this browser only. **Worked together** counts messages, delegations and subagent starts between two workers in the same project and lists the event behind each one. Opening a worker never marks anything as read. Finished work from sources other than Codex now waits until you press **Dismiss update**.

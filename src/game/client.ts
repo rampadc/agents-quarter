@@ -1,5 +1,7 @@
 import type Phaser from "phaser";
 import { buildOrganisationTree, isProjectVisible } from "./organisation";
+import { isLight, type Light } from "./office-hours";
+import { recall, remember } from "./remembered";
 import { buildTower, whoNeedsMe } from "./tower";
 import type {
   Appearance,
@@ -49,24 +51,18 @@ export type ClientSnapshot = {
   scopeId: string | null;
   selectedProjectId: string | null;
   towerEnabled: boolean;
+  /** The time of day the rooms show. */
+  light: Light;
   /** On the ground floor, where nobody works. selectedProjectId keeps the last floor. */
   inLobby: boolean;
   error: string | null;
 };
 const towerKey = "quarter-tower-view";
-function readTowerEnabled() {
-  try {
-    return localStorage.getItem(towerKey) === "on";
-  } catch {
-    return false;
-  }
-}
-function readScope(mode: string) {
-  try {
-    return localStorage.getItem("quarter-office-" + mode);
-  } catch {
-    return null;
-  }
+const lightKey = "quarter-light";
+const scopeKey = (mode: string) => "quarter-office-" + mode;
+function readLight(): Light {
+  const saved = recall(lightKey);
+  return isLight(saved) ? saved : "clock";
 }
 export class OfficeClient {
   private snapshot: ClientSnapshot = {
@@ -75,7 +71,8 @@ export class OfficeClient {
     connected: false,
     scopeId: null,
     selectedProjectId: null,
-    towerEnabled: readTowerEnabled(),
+    towerEnabled: recall(towerKey) === "on",
+    light: readLight(),
     inLobby: false,
     error: null,
   };
@@ -144,6 +141,7 @@ export class OfficeClient {
         currentOfficeId: office?.id ?? null,
         privacyMode: state.preferences.privacyMode,
         towerEnabled: this.snapshot.towerEnabled,
+        light: this.snapshot.light,
         lobby: this.snapshot.inLobby ? { waiting: whoNeedsMe(tower, state.workers).length } : null,
       });
     }
@@ -177,7 +175,7 @@ export class OfficeClient {
     }
     const selectedProject = state.projects.find((p) => p.id === selected);
     const rememberedScope = changedMode
-      ? readScope(state.preferences.mode)
+      ? recall(scopeKey(state.preferences.mode))
       : this.snapshot.scopeId;
     this.publish({
       state,
@@ -204,13 +202,14 @@ export class OfficeClient {
     path: string,
     body?: unknown,
     method = "POST",
+    signal = AbortSignal.timeout(10000),
   ): Promise<T> {
     const response = await fetch("/api/" + path, {
       method: body === undefined ? "GET" : method,
       headers:
         body === undefined ? undefined : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(10000),
+      signal,
     });
     if (response.status === 204) return undefined as T;
     const content = await response.text();
@@ -282,10 +281,13 @@ export class OfficeClient {
     await this.mutate("preferences", { mode: "real" }, "PATCH");
   }
   setTowerEnabled(towerEnabled: boolean) {
-    try {
-      localStorage.setItem(towerKey, towerEnabled ? "on" : "off");
-    } catch {}
+    remember(towerKey, towerEnabled ? "on" : "off");
     this.publish({ towerEnabled, inLobby: this.snapshot.inLobby && towerEnabled });
+    this.emit();
+  }
+  setLight(light: Light) {
+    remember(lightKey, light);
+    this.publish({ light });
     this.emit();
   }
   enterLobby() {
@@ -316,9 +318,7 @@ export class OfficeClient {
       );
     if (trip !== this.trip) return false;
     this.publish({ scopeId: project.groupId, selectedProjectId: id, inLobby: false });
-    try {
-      localStorage.setItem("quarter-selected-project", id);
-    } catch {}
+    remember("quarter-selected-project", id);
     this.emit();
     this.game.events.emit("room-control", "menu-close");
     return true;

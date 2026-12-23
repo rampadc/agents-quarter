@@ -28,6 +28,8 @@ import { Demo } from "./demo";
 import { handleMcp, protocolVersion } from "./mcp";
 import { ApiError, Store, safeEmployeeName } from "./store";
 import { loadClaudeCode } from "./claude-code";
+import { askSchema, Guide } from "./guide";
+import { presetNames, readProvider, type GuideProvider } from "./guide-provider";
 import { loadCodex, type CodexHealth } from "./provider";
 
 const modes = z.enum(["real", "demo"]);
@@ -93,6 +95,8 @@ export async function createApplication(
     enableMcp?: boolean;
     providerPolling?: boolean;
     distDirectory?: string;
+    /** Tests pass their own. Otherwise guide.json in the data directory decides. */
+    guideProvider?: GuideProvider;
   } = {},
 ) {
   const port = options.port ?? Number(process.env.AGENT_QUARTER_PORT ?? 4310);
@@ -110,6 +114,7 @@ export async function createApplication(
     ? persistentToken(dataDirectory, "mcp-token")
     : undefined;
   const demo = new Demo();
+  const guide = new Guide(store, options.guideProvider ?? readProvider(dataDirectory));
   const application = Fastify({ logger: false, bodyLimit: 256 * 1024 });
   const sockets = new Map<WebSocket, Mode | undefined>();
   const websocket = new WebSocketServer({ noServer: true, maxPayload: 1024 });
@@ -265,6 +270,7 @@ export async function createApplication(
   }
 
   function broadcast() {
+    guide.recheck();
     const messages = new Map<Mode | undefined, string>();
     for (const [socket, mode] of sockets) {
       if (socket.readyState !== WebSocket.OPEN) continue;
@@ -536,6 +542,28 @@ export async function createApplication(
     };
   });
 
+  application.get("/api/guide", () => guide.status());
+  application.get("/api/guide/changed", (request) =>
+    store.changedSince(z.object({ projectId: id.nullable().default(null), since: z.iso.datetime().nullable().default(null) }).parse(request.query)));
+  application.get("/api/guide/together", (request) =>
+    store.workedTogether(z.object({ projectId: id.nullable().default(null) }).parse(request.query).projectId));
+  application.patch("/api/guide/grants", (request) => {
+    requireOrigin(request);
+    const { scope, allowed } = z.object({ scope: id, allowed: z.boolean() }).strict().parse(request.body);
+    return guide.setGrant(scope, allowed);
+  });
+  application.post("/api/guide/preview", (request) => {
+    requireOrigin(request);
+    const { preset, ...scope } = z.object({ projectId: id.nullable(), workerId: id.nullable(), preset: z.enum(presetNames) }).strict().parse(request.body);
+    return guide.preview(scope, preset);
+  });
+  application.post("/api/guide/ask", (request, reply) => {
+    requireOrigin(request);
+    const gone = new AbortController();
+    reply.raw.on("close", () => gone.abort());
+    return guide.ask(askSchema.parse(request.body), gone.signal);
+  });
+
   application.get("/api/integrations/codex", async () => provider.health());
   application.post("/api/integrations/codex/projects/refresh", (request) => {
     requireOrigin(request);
@@ -639,6 +667,7 @@ export async function createApplication(
       .catch(() => undefined);
 
   application.addHook("preClose", async () => {
+    guide.stop();
     for (const socket of sockets.keys()) socket.terminate();
     websocket.close();
   });

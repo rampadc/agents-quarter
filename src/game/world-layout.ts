@@ -96,6 +96,7 @@ export type OfficeState = {
 };
 type RoomEvent = Pick<EventRecord, "id" | "type" | "workerId" | "provenance"> & {
   counterpartyWorkerId?: string;
+  occurredAt?: string;
 };
 export type ScopedWorker = OfficeWorker & { projectName: string | null; teamId: string };
 
