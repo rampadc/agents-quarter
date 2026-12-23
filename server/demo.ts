@@ -1,5 +1,5 @@
 import { type Event, type Group, type Model, type Preferences, type Project, groupSchema, modelSchema, projectSchema } from './domain';
-import { Store } from './store';
+import { Store, type HistoryPage } from './store';
 
 const groups: Group[] = [
   { id: 'example-studio', name: 'Example Studio', kind: 'organization', order: 0 },
@@ -155,7 +155,7 @@ export class Demo {
     return this.database.office(preferences, this.baseTime + this.position);
   }
 
-  workerHistory(id: string, preferences: Preferences, page?: { before?: string; since?: string }) {
+  workerHistory(id: string, preferences: Preferences, page?: HistoryPage) {
     this.advance();
     return this.database.workerHistory(id, preferences, page);
   }

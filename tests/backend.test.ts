@@ -191,6 +191,26 @@ test('worker history is paged without gaps or repeats, and says when a page is n
   } finally { store.close(); }
 });
 
+test('a refreshed history reaches as far back as the screen does, and drops what has expired', () => {
+  const store = new Store();
+  try {
+    workspace(store);
+    const [{ workerId }] = store.insertEvents(Array.from({ length: 250 }, (_, i) =>
+      event(`e${i}`, 'tool.started', Math.floor(i / 10) * 10, { projectId: 'project', turnId: 'turn' })));
+    const all = store.workerHistory(workerId!, undefined, { through: 'gone' }).events;
+    assert.equal(all.length, 250);
+    const read = (index: number) => {
+      const { events, more, fresh } = store.workerHistory(workerId!, undefined, { through: all[index].id, since: '2000-01-01T00:00:00.000Z' });
+      return [events.length, more, fresh];
+    };
+    assert.deepEqual([read(9), read(199), read(249)], [[100, true, 250], [200, true, 250], [250, false, 250]]);
+    store.prune(0, Date.parse(all[219].occurredAt));
+    assert.deepEqual([read(199), read(249)], [[200, true, 220], [220, false, 220]]);
+    store.prune(0, Date.parse(all[149].occurredAt));
+    assert.deepEqual([read(199), read(249)], [[150, false, 150], [150, false, 150]]);
+  } finally { store.close(); }
+});
+
 test('worker history, action notices and completion acknowledgements follow visibility and privacy', () => {
   const store = new Store();
   try {

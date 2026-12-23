@@ -86,13 +86,3 @@ export function markVisit(events: readonly Received[], mark: VisitMark | null, n
   const at = events.reduce((latest, { receivedAt }) => (receivedAt > latest ? receivedAt : latest), mark?.at ?? nothingSeen);
   return { visitedAt: new Date(now).toISOString(), at };
 }
-
-/** Adds a page to the events already shown. A fresh page that does not meet them replaces them, so no gap is hidden. Nor does it bring back events the service has dropped. */
-export function mergeHistory<T extends { events: EventRecord[]; more?: boolean }>(shown: T | null, latest: T): T {
-  if (!shown || !latest.more) return latest;
-  const ids = new Set(latest.events.map(({ id }) => id));
-  const last = Math.max(...shown.events.map(({ id }, index) => (ids.has(id) ? index : -1)));
-  if (last < 0) return latest;
-  const older = shown.events.slice(last + 1);
-  return { ...latest, events: [...latest.events, ...older], more: older.length ? shown.more : latest.more };
-}

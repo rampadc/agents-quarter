@@ -149,6 +149,30 @@ try {
     assert.ok(wide <= 1, `${wide}px too wide`);
     await page.screenshot({ path: "screenshots/desk-390x844.png" });
   });
+  await check("Expired events leave an open desk, however far back it was read", async () => {
+    await inspect("C");
+    await leave();
+    await setTime("02:40");
+    const insert = (name: string, count: number, time: string) =>
+      store.insertEvents(Array.from({ length: count }, (_, i) => shiftEvent(`${name}-${i}`, time, "C", "tool.started", { payload: { tool: "read" } })));
+    insert("old", 20, "02:37");
+    insert("kept", 210, "02:39");
+    await refresh();
+    await inspect("C");
+    assert.match(await text(), /230 new events/);
+    const older = dialog.getByRole("button", { name: "Load older events" });
+    for (const shown of [200, 230]) {
+      await older.click();
+      await page.waitForFunction((count) => document.querySelectorAll(".desk-new").length === count, shown);
+    }
+    assert.equal(await older.count(), 0);
+    store.prune(0, clockAt("02:38"));
+    await refresh();
+    await page.waitForFunction(() => document.querySelectorAll(".desk-new").length === 210);
+    assert.match(await text(), /210 new events/);
+    assert.equal(await older.count(), 0);
+    await leave();
+  });
   await check("No browser errors and no outside requests", checkQuiet);
   // Last, because the refused history request is itself logged as a browser error.
   await check("Hiding the project clears an open desk", async () => {

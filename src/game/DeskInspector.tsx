@@ -6,7 +6,7 @@ import { SharedHistory } from "./SharedHistory";
 import { displayWorkerState } from "./simulation";
 import { readVisit, saveVisit } from "./visits";
 import {
-  ageOf, deskFacts, hasUnreadCompletion, isNewSince, markVisit, mergeHistory, providerName, sinceLastVisit, staleReason, stoppedReason,
+  ageOf, deskFacts, hasUnreadCompletion, isNewSince, markVisit, providerName, sinceLastVisit, staleReason, stoppedReason,
   type VisitMark,
 } from "./worker-details";
 
@@ -39,13 +39,25 @@ function useHistory({ client, workerId, live, source }: Props) {
     return () => { alive.current = false; };
   }, []);
 
+  /** The oldest event on screen. */
+  const through = useRef<string | undefined>(undefined);
+  useEffect(() => { through.current = history?.events.at(-1)?.id; }, [history]);
+
   // The office is renewed every few seconds while the menu is open, and the desk with it.
+  // Everything on screen is read again, so events the service has dropped leave the older pages too.
   useEffect(() => {
     let current = true;
-    client.request<History>(mark ? `${path}?since=${encodeURIComponent(mark.at)}` : path).then(
+    const read = async (): Promise<History> => {
+      const asked = through.current;
+      const query = new URLSearchParams({ ...(mark && { since: mark.at }), ...(asked && { through: asked }) });
+      const latest = await client.request<History>(`${path}?${query}`);
+      // An older page arrived meanwhile, so this reply stops short of it.
+      return current && through.current !== asked ? read() : latest;
+    };
+    read().then(
       (latest) => {
         if (!current) return;
-        setHistory((shown) => mergeHistory(shown, latest));
+        setHistory(latest);
         setError("");
       },
       (failure) => {

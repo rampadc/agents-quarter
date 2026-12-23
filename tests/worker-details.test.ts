@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import type { EventRecord } from '../server/domain';
 import type { OfficeWorker } from '../src/game/client';
-import { ageOf, deskFacts, hasUnreadCompletion, isNewSince, markVisit, mergeHistory, sinceLastVisit, staleReason, stoppedReason } from '../src/game/worker-details';
+import { ageOf, deskFacts, hasUnreadCompletion, isNewSince, markVisit, sinceLastVisit, staleReason, stoppedReason } from '../src/game/worker-details';
 
 test('stopped explanations distinguish interrupted turns from unavailable source activity', () => {
   assert.equal(stoppedReason('interrupted'), 'The last turn was interrupted.');
@@ -52,15 +51,4 @@ test('a lost connection is explained without claiming the work ended', () => {
   assert.match(staleReason(worker, { status: 'disconnected', lastSeenAt: null }, true)!, /^Claude Code is disconnected/);
   assert.equal(ageOf(at(1), Date.parse(at(1))), 'less than a minute ago');
   assert.equal(ageOf(at(1), Date.parse(at(2))), '1 minute ago');
-});
-
-test('a refreshed page keeps older pages only when the two meet', () => {
-  const history = (minutes: number[], more: boolean) => ({ events: events(...minutes) as EventRecord[], more });
-  const ids = (value: { events: EventRecord[] }) => value.events.map(({ id }) => id);
-  const joined = mergeHistory(history([3, 2, 1], false), history([4, 3], true));
-  assert.deepEqual([ids(joined), joined.more], [['e4', 'e3', 'e2', 'e1'], false]);
-  const dropped = mergeHistory(history([3, 2, 1], false), history([3], false));
-  assert.deepEqual(ids(dropped), ['e3'], 'events the service dropped do not come back');
-  const apart = mergeHistory(history([2, 1], false), history([9, 8], true));
-  assert.deepEqual([ids(apart), apart.more], [['e9', 'e8'], true]);
 });

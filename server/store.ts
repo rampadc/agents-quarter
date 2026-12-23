@@ -131,6 +131,7 @@ export class ApiError extends Error {
 }
 
 const historyPage = 100;
+export type HistoryPage = { before?: string; since?: string; through?: string };
 /** Changes worth telling someone about. Every tool call is not. */
 const newsTypes: Event["type"][] = [
   "task.completed", "task.failed", "task.interrupted", "approval.requested", "agent.started", "agent.stopped",
@@ -949,9 +950,10 @@ export class Store {
 
   /**
    * One page of retained events, newest first. `before` is the last event of the page above.
+   * `through` is the oldest event on screen. The page reaches back to it, or over everything still kept once it has expired.
    * `fresh` counts every retained event received after `since`, on any page.
    */
-  workerHistory(id: string, preferences = this.preferences(), { before, since }: { before?: string; since?: string } = {}) {
+  workerHistory(id: string, preferences = this.preferences(), { before, since, through }: HistoryPage = {}) {
     const projects = this.list<Project>("projects");
     const worker = this.visibleWorker(id, projects);
     if (!worker) throw new ApiError(404, "Worker not found.");
@@ -963,11 +965,16 @@ export class Store {
         .get(id, before) as { at: string; row: number } | undefined;
     if (before !== undefined && !from)
       throw new ApiError(410, "That part of the history is no longer kept. Reopen this worker to see what remains.");
+    const reached = through === undefined ? 0 : (this.db.prepare(`SELECT count(*) AS total FROM events WHERE worker_id = ?
+      AND (project_id IS NULL OR project_id NOT IN (SELECT value FROM json_each(?)))
+      AND (occurred_at, rowid) >= (SELECT coalesce(max(occurred_at), ''), coalesce(max(rowid), 0) FROM events WHERE worker_id = ? AND id = ?)`)
+      .get(id, JSON.stringify(privateProjects), id, through) as { total: number }).total;
+    const length = Math.max(historyPage, reached);
     const rows = this.db.prepare(`SELECT data FROM events WHERE worker_id = ?
       AND (project_id IS NULL OR project_id NOT IN (SELECT value FROM json_each(?)))
       AND (? IS NULL OR (occurred_at, rowid) < (?, ?))
-      ORDER BY occurred_at DESC, rowid DESC LIMIT ${historyPage + 1}`)
-      .all(id, JSON.stringify(privateProjects), from?.at ?? null, from?.at ?? null, from?.row ?? null) as DataRow[];
+      ORDER BY occurred_at DESC, rowid DESC LIMIT ?`)
+      .all(id, JSON.stringify(privateProjects), from?.at ?? null, from?.at ?? null, from?.row ?? null, length + 1) as DataRow[];
     const snapshot = this.publicWorker(worker, this.list<Model>("models"), projects, preferences);
     const visibility = new Map<string, boolean>();
     const isVisible = (id: string) => {
@@ -976,8 +983,8 @@ export class Store {
     };
     return {
       worker: { ...snapshot, parentId: worker.parentId && isVisible(worker.parentId) ? worker.parentId : null },
-      events: rows.slice(0, historyPage).map((row) => this.publicEvent(JSON.parse(row.data) as EventRecord, preferences, isVisible)),
-      more: rows.length > historyPage,
+      events: rows.slice(0, length).map((row) => this.publicEvent(JSON.parse(row.data) as EventRecord, preferences, isVisible)),
+      more: rows.length > length,
       fresh: since === undefined ? 0 : (this.db.prepare(`SELECT count(*) AS total FROM events WHERE worker_id = ?
         AND (project_id IS NULL OR project_id NOT IN (SELECT value FROM json_each(?)))
         AND json_extract(data, '$.receivedAt') > ?`).get(id, JSON.stringify(privateProjects), since) as { total: number }).total,
