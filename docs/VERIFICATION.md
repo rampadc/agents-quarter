@@ -69,3 +69,11 @@ All 69 automated tests and the production build passed. Geometry tests cover all
 ## Tower view
 
 `npm run build && npx tsx scripts/verify-tower.ts` starts the built app on a temporary database with polling off, a clock fixed at 02:13 and outside requests blocked. It covers the late-shift story in `tests/fixtures/late-shift.ts`, keyboard and pointer travel, search, focus, sixty floors and turning Tower off. All data is synthetic. Captures go to `screenshots/`, which Git ignores.
+
+## Checks before every commit
+
+`npm run check` runs lint, types, module boundaries, unit tests, the dependency audit, the Tower browser check and Semgrep at the same time. CI runs the same command on `dev`, `main` and every pull request.
+
+- `eslint-suppressions.json` counts lint faults that predate the config. New faults fail. After fixing an old one, run `npx eslint . --prune-suppressions`.
+- `.dependency-cruiser.js` holds the module boundaries. The service never imports the page, the page imports only types from the service, and the rule modules never load Phaser or React.
+- Files stay under 400 lines, apart from the older ones listed in the suppressions.

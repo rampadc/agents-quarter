@@ -128,6 +128,7 @@ export function TowerView({ game, client }: { game: Phaser.Game; client: OfficeC
   const selected = storeys.find((storey) => storey.id === storeyId) ?? storeys[0];
   const selectedIndex = selected ? storeys.indexOf(selected) : -1;
   const carIndex = storeys.findIndex((storey) => storey.id === live.selectedProjectId);
+  const hasRows = storeys.length > 0;
   const waiting = whoNeedsMe(buildings);
   const preferences = live.state?.preferences;
   const filtered = Boolean(preferences && (preferences.soloGroupId || preferences.soloProjectId ||
@@ -142,7 +143,7 @@ export function TowerView({ game, client }: { game: Phaser.Game; client: OfficeC
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [visible, storeys.length === 0]);
+  }, [visible, hasRows]);
 
   useLayoutEffect(() => {
     const element = shaft.current;
@@ -257,7 +258,7 @@ export function TowerView({ game, client }: { game: Phaser.Game; client: OfficeC
         <main>
           <section className="tower-section">
             <div className="tower-roof" aria-hidden="true" />
-            {storeys.length ? (
+            {hasRows ? (
               <div
                 className="tower-storeys"
                 role="listbox"
