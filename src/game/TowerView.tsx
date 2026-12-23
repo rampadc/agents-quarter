@@ -44,8 +44,9 @@ export function TowerView({ game, client }: { game: Phaser.Game; client: OfficeC
 
   useEffect(() => {
     const onControl = (key: string) => {
+      if (key === "tower-on") client.setTowerEnabled(true);
       const { selectedProjectId, state, towerEnabled } = client.getSnapshot();
-      if (key !== "tower" || !towerEnabled) return;
+      if ((key !== "tower" && key !== "tower-on") || !towerEnabled) return;
       const here = state && buildTower(state).find((building) =>
         building.storeys.some((storey) => storey.id === selectedProjectId));
       setBuildingId(here?.id ?? null);

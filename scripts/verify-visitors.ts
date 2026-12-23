@@ -50,7 +50,74 @@ try {
   await openPage();
   await check("Nobody visits until Tower view is on", async () => {
     assert.equal(await pair(), null);
-    await page.evaluate(() => (window as any).__quarterClient.setTowerEnabled(true));
+  });
+  await check("Clicks alone lead from a fresh office to a worker on another floor, then to a second one mid-walk", async () => {
+    const id = (name: string) => store.office().workers.find((worker) => worker.name === name)!.id;
+    const beside = async (name: string) => {
+      const { visitors, workers, selected } = await room();
+      assert.equal(selected, id(name));
+      assert.ok(gap(visitors.visitor, workers.find((worker: { id: string }) => worker.id === id(name))) <= 1.6, name);
+    };
+    const tower = page.getByRole("dialog", { name: "Tower" });
+    assert.equal(await place(), "orchid");
+    await page.mouse.click(1249, 102);
+    await tower.getByRole("searchbox").fill("relay");
+    await tower.locator("li", { hasText: "Inspect failed build" }).getByRole("button", { name: "Go to desk" }).click();
+    await tower.waitFor({ state: "detached" });
+    await page.waitForTimeout(100);
+    assert.equal(await place(), "relay");
+    assert.equal((await room()).selected, id("C"));
+    assert.equal((await pair()).walking, true);
+    await page.mouse.click(1249, 102);
+    await tower.getByRole("region", { name: "Who needs me" }).getByRole("button").click();
+    await tower.waitFor({ state: "detached" });
+    await page.waitForTimeout(100);
+    assert.equal(await place(), "orchid");
+    assert.equal((await room()).selected, id("A"));
+    assert.equal((await pair()).walking, true);
+    const order = (await room()).workers.map((worker: { id: string }) => worker.id);
+    await page.mouse.click(24 + 34 + 75 * order.indexOf(id("B")), 836);
+    await page.waitForTimeout(50);
+    assert.equal((await room()).selected, id("B"));
+    await settled();
+    await beside("B");
+    await page.waitForTimeout(500);
+    const spot = await page.evaluate((worker) => {
+      const scene = (window as any).__quarter.scene.getScene("office");
+      const { worldView, zoom } = scene.cameras.main;
+      const { x, y } = scene.sprites.get(worker);
+      return { x: (x - worldView.x) * zoom, y: (y - 12 - worldView.y) * zoom };
+    }, id("A"));
+    await page.mouse.click(spot.x, spot.y);
+    await settled();
+    await beside("A");
+    assert.equal(store.office().workers.find(({ name }) => name === "B")!.completion?.unread, true);
+    await pressInRoom("Escape");
+  });
+  await check("The companion's label and the worker's card never cover each other or the worker", async () => {
+    const worker = store.office().workers.find(({ name }) => name === "A")!;
+    for (const [width, height] of [[1440, 900], [1280, 720], [768, 1024], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(200);
+      await page.evaluate((id) => (window as any).__quarter.events.emit("office-focus", id), worker.id);
+      await settled();
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `screenshots/visitors-card-${width}x${height}.png` });
+      const { card, seat } = await page.evaluate((id) => {
+        const scene = (window as any).__quarter.scene.getScene("office");
+        const { worldView, zoom } = scene.cameras.main;
+        const { x, y } = scene.sprites.get(id);
+        return { card: scene.card, seat: { x: (x - worldView.x) * zoom, y: (y - worldView.y) * zoom } };
+      }, worker.id);
+      const chip = (await page.locator(".guide-chip").boundingBox())!;
+      const top = width < 600 ? 103 : 116;
+      assert.ok(chip.x >= card.right || chip.y >= card.bottom || chip.y + chip.height <= top, `label over the card at ${width}`);
+      assert.ok(seat.x > card.right || seat.y > card.bottom, `worker under the card at ${width}`);
+      assert.ok(seat.x < width && seat.y < height, `worker off screen at ${width}`);
+      await pressInRoom("Escape");
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openPage();
   });
   await check("You and your companion step out of the lift and are not counted as workers", async () => {
     await page.waitForTimeout(400);

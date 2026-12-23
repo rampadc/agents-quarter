@@ -85,9 +85,22 @@ Run on an Apple M4 Pro with Node.js 22.24.0 and headless Chrome 159. All data wa
 | Reader | Pass | `integrations/codex/codex.test.mjs`, `integrations/claude-code/claude-code.test.mjs`: split, repeated, replaced, damaged and unknown-version records |
 | Redaction | Pass | `verify-resilience.ts` looks for planted secrets in the database files, the socket, the page and the model request |
 | Resilience | Pass | `verify-resilience.ts` |
-| Visual | Pass | Reviewed at 1440×900, 1280×720 and 390×844, by day and by night |
+| Visual | Not accepted | The maintainer's review of `dc4ea10` asked for changes to the tower, the lighting and the desk scene. They wait for an agreed art direction |
 | Scale | Pass | See below |
 | Rollback | Pass | Turning Tower off restores the room. Seven older browser scripts behave the same as on `main` |
+
+### Behaviour changed after the first review
+
+Each check below fails on `dc4ea10` and passes now.
+
+| Behaviour | Coverage |
+|---|---|
+| Taking a model's access away clears the answer, records and draft, and stops a waiting question | `verify-guide.ts`, with a stand-in model |
+| Asking the same built-in question twice keeps an answer on screen | `verify-guide.ts`, for "What changed?" and "Who worked together?" |
+| Expired events leave an open desk that was read to its oldest page | `verify-desk.ts` with three pages, `tests/backend.test.ts` for the page boundaries |
+| The companion's label, the worker's card and the worker stay clear of each other | `verify-visitors.ts` at 1440×900, 1280×720, 768×1024 and 390×844. On the phone the card still covers the menu buttons until it is closed |
+| One press turns Tower on, opens it and is remembered | `verify-tower.ts` |
+| Clicks alone lead to workers on other floors, with changes of mind mid-walk | `verify-visitors.ts`: Tower, C on Relay, A on Orchid, then B from the row of portraits and A on the floor |
 
 `scripts/measure-tower.ts` opens 60 floors with 16 workers in the room. It drew 62 frames a second on the full floor and with the tower open, and 48 while changing floor four times a second. The slowest frame was 163 ms, when 16 avatars are drawn on arrival. The page held 9.2 MB after a warm-up, 9.9 MB after 30 trips and 10.6 MB after 60. Scene objects, textures, page nodes and listeners did not grow.
 

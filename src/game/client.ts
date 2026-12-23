@@ -87,6 +87,7 @@ export class OfficeClient {
   private ready = false;
   constructor(private game: Phaser.Game) {
     game.events.on("room-control", this.control);
+    game.events.on("room-select", this.onRoomSelect);
     game.events.on("office-ready", this.onReady);
     void this.refresh();
     this.connect();
@@ -345,6 +346,8 @@ export class OfficeClient {
   clearError() {
     this.publish({ error: null });
   }
+  /** Choosing someone in the room overtakes a trip still on its way to another floor. */
+  private onRoomSelect = (worker: object | null) => void (worker && this.trip++);
   private control = (key: string) => {
     if (key === "lobby") this.enterLobby();
     if (key.startsWith("project:"))
@@ -391,6 +394,7 @@ export class OfficeClient {
     this.socket?.close();
     this.listeners.clear();
     this.game.events.off("room-control", this.control);
+    this.game.events.off("room-select", this.onRoomSelect);
     this.game.events.off("office-ready", this.onReady);
   }
 }

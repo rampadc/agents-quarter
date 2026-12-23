@@ -15,9 +15,9 @@ npm run dev
 
 Open [the local office](http://127.0.0.1:5175), then choose **Office menu → Connections → Import local Codex sessions**. Press `E` to switch floors and click a worker to see its status and history. A **?** flags a question or approval, and a blue **!** marks a completion. Respond to questions and approve requests in Codex.
 
-To see every floor at once, turn on **Office menu → Settings → Tower view** and press `T`. Arrows choose a floor, `Enter` goes there and `Esc` returns. Turn the setting off to go back to the office alone. The choice is saved in your browser.
+To see every floor at once, press **Tower** at the top right. That turns on Tower view and opens it, and `T` opens it from then on. Arrows choose a floor, `Enter` goes there and `Esc` returns. Turn off **Office menu → Settings → Tower view** to go back to the office alone. The choice is saved in your browser.
 
-Tower view also lets you walk. You and a companion step out of the lift on each floor. Click the floor or hold `W` `A` `S` `D` to move, and press `Enter` to look at the nearest worker or take the lift. **Walk here** on a worker's card takes you to their desk. `C` sends your companion off or calls them back. `Page Down` from the lowest floor leads to the lobby.
+Tower view also lets you walk. You and a companion step out of the lift on each floor. Click the floor or hold `W` `A` `S` `D` to move, and press `Enter` to look at the nearest worker or take the lift. Choose a worker on the floor, in the row of portraits, in the tower or from **Who needs me?** and you walk to their desk while their card opens. Choosing someone else on the way changes the trip. `C` sends your companion off or calls them back. `Page Down` from the lowest floor leads to the lobby.
 
 ### Work the late shift
 

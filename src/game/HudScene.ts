@@ -39,6 +39,8 @@ const hints: Record<string, string> = {
   fullscreen: "Toggle fullscreen",
   help: "Keyboard and pointer controls",
   manage: "Offices and settings",
+  tower: "T · See every floor",
+  "tower-on": "Turn on Tower view and see every floor",
   "page-prev": "Previous group of workers",
   "page-next": "Next group of workers",
 };
@@ -459,20 +461,19 @@ export class HudScene extends Phaser.Scene {
       );
     }
 
-    if (this.navigation.towerEnabled)
-      this.button(
-        menuX,
-        margin + (mobile ? 108 : 54),
-        menuWidth,
-        "tower",
-        "Tower",
-        "elevator",
-      );
+    this.button(
+      menuX,
+      margin + (mobile ? 108 : 54),
+      menuWidth,
+      this.navigation.towerEnabled ? "tower" : "tower-on",
+      "Tower",
+      "elevator",
+    );
 
     const unread = this.world.observation?.workers.filter(hasUnreadCompletion) ?? [];
     if (unread.length) {
       const nx = mobile ? elevatorX : menuX;
-      const ny = margin + (mobile && this.navigation.towerEnabled ? 164 : 110);
+      const ny = margin + (mobile ? 164 : 110);
       const nw = mobile ? elevatorWidth : menuWidth + elevatorWidth + 8;
       const notice = this.add.rectangle(nx, ny, nw, 34, 0x345b96).setOrigin(0).setStrokeStyle(1, 0x8bbcf4).setInteractive({useHandCursor:true});
       this.ui.add(notice);
@@ -594,7 +595,7 @@ export class HudScene extends Phaser.Scene {
       this.ui.add(button);
       button.on("pointerover", () => this.onHover(worker.name));
       button.on("pointerout", () => this.onHover(""));
-      button.on("pointerup", () => this.world.select(worker.id));
+      button.on("pointerup", () => this.world.focusWorker(worker.id));
       this.portrait(worker, x + width / 2, y + 41, 0.75);
       const name = worker.name.split(/\s/, 1)[0];
       this.fitLabel(
@@ -640,6 +641,7 @@ export class HudScene extends Phaser.Scene {
     ].filter((line): line is string => Boolean(line));
 
     const panelHeight = 182 + metadata.length * 19;
+    this.world.card = { right: x + width, bottom: y + panelHeight };
     this.panel(x, y, width, panelHeight, true);
     this.portrait(worker, x + 39, y + 61);
     this.fitLabel(

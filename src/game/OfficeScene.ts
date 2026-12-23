@@ -203,6 +203,8 @@ export class OfficeScene extends Phaser.Scene {
   roomPopulation = this.workers.length;
   elapsed = 0;
   selected: string | null = null;
+  /** Where the worker card ends on screen. It opens from the top left. */
+  card = { right: 0, bottom: 0 };
   userZoom = 1;
   fitZoom = 1;
   private ring!: Phaser.GameObjects.Graphics;
@@ -323,8 +325,8 @@ export class OfficeScene extends Phaser.Scene {
       else if (e.code === "Escape") {
         this.select(null);
         this.game.events.emit("room-control", "escape");
-      } else if (e.code === "Digit1") this.select(this.workers[0]?.id ?? null);
-      else if (e.code === "Digit2") this.select(this.workers[1]?.id ?? null);
+      } else if (e.code === "Digit1") this.focusWorker(this.workers[0]?.id ?? "");
+      else if (e.code === "Digit2") this.focusWorker(this.workers[1]?.id ?? "");
       else if (e.code === "PageDown")
         this.game.events.emit("room-control", "project-next");
       else if (e.code === "PageUp")
@@ -675,7 +677,7 @@ export class OfficeScene extends Phaser.Scene {
     });
     sprite.on("pointerout", () => this.clearHover());
     sprite.on("pointerup", () => {
-      if (this.isClick()) this.select(worker.id);
+      if (this.isClick()) this.focusWorker(worker.id);
     });
     this.sprites.set(worker.id, sprite);
     this.marker.set(worker.id, this.add.graphics());
@@ -683,8 +685,9 @@ export class OfficeScene extends Phaser.Scene {
       .setDepth(500).setVisible(false).setInteractive({ useHandCursor: true });
     notice.on("pointerup", () => {
       if (!this.isClick()) return;
-      this.select(worker.id);
-      this.game.events.emit("room-control", `inspect:${worker.id}`);
+      this.focusWorker(worker.id);
+      // With Tower on you walk over and read the card first. Its button opens the request.
+      if (!this.visitors.enabled) this.game.events.emit("room-control", `inspect:${worker.id}`);
     });
     this.notices.set(worker.id, notice);
     this.speechBubbles.set(worker.id, this.add.image(point.x, point.y, "notice-conversation")
@@ -830,11 +833,29 @@ export class OfficeScene extends Phaser.Scene {
     this.syncPage(new Set(), false);
   }
 
-  private focusWorker(id: string) {
+  /** Turns to the worker's page, opens their card and sends the visitors over. A later choice replaces the trip. */
+  focusWorker(id: string) {
     const reservation = this.seats.get(id);
     if (reservation) this.showPage(reservation.page);
     this.select(id);
+    if (!this.visitors.enabled) return;
+    if (reservation) this.reveal(reservation.desk.seat);
     this.visitors.walkToWorker(id);
+  }
+
+  /** Moves the camera only as far as needed to bring a seat out from under the card and the controls. */
+  private reveal(seat: Point) {
+    const camera = this.cameras.main;
+    const { width, height } = this.scale;
+    const narrow = width < 600;
+    const spot = project(seat.x + 0.5, seat.y + 0.5);
+    const x = (spot.x - camera.scrollX - width / 2) * camera.zoom + width / 2;
+    const y = (spot.y - camera.scrollY - height / 2) * camera.zoom + height / 2;
+    const clear = narrow
+      ? { left: 60, right: width - 60, top: this.card.bottom + 70, bottom: height - 260 }
+      : { left: this.card.right + 70, right: width - 70, top: 200, bottom: height - 210 };
+    camera.scrollX += (x - Phaser.Math.Clamp(x, clear.left, Math.max(clear.left, clear.right))) / camera.zoom;
+    camera.scrollY += (y - Phaser.Math.Clamp(y, clear.top, Math.max(clear.top, clear.bottom))) / camera.zoom;
   }
 
   private onNavigation({ towerEnabled, light }: { towerEnabled: boolean; light: Light }) {

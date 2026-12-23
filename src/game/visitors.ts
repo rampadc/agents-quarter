@@ -28,7 +28,7 @@ const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** You and your companion. They are drawn in the room and never counted among its workers. */
 export class Visitors {
-  private enabled = false;
+  enabled = false;
   private following = true;
   private room = "";
   private map: WalkMap | null = null;
@@ -155,7 +155,9 @@ export class Visitors {
     this.walk?.steer(Math.sign(x) as -1 | 0 | 1, Math.sign(y) as -1 | 0 | 1);
   }
 
+  /** Releases the walking keys. A trip to a worker carries on behind an open panel. */
   private letGo() {
+    if (!this.held.size) return;
     if (!this.held.size) return;
     this.held.clear();
     this.steer();

@@ -9,7 +9,21 @@ const chosen = () => floors.locator("[aria-selected=true]").getAttribute("aria-l
 
 try {
   await openPage();
-  await check("Tower is off until chosen in Settings", async () => {
+  await check("One press on the Tower button turns it on, opens it and is remembered", async () => {
+    await page.mouse.click(1249, 102);
+    await tower.waitFor();
+    await page.keyboard.press("Escape");
+    await tower.waitFor({ state: "detached" });
+    await openPage();
+    await page.evaluate(() => (window as any).__quarter.events.emit("room-control", "manage"));
+    await page.getByRole("button", { name: "Settings" }).click();
+    const setting = page.getByRole("checkbox", { name: /Tower view/ });
+    assert.equal(await setting.isChecked(), true);
+    await setting.uncheck();
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(200);
+  });
+  await check("Settings also turns it on, and T does nothing until then", async () => {
     await pressInRoom("t");
     assert.equal(await tower.count(), 0);
     await page.evaluate(() => (window as any).__quarter.events.emit("room-control", "manage"));
