@@ -773,6 +773,9 @@ body.building .agent-laptop header {
 .agent-laptop button {
   padding: 5px 12px;
 }
+.agent-laptop section button:not(:hover) {
+  color: #fff1d9;
+}
 .agent-laptop section {
   padding: 4% 6%;
   max-height: 60dvh;

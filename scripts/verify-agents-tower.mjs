@@ -271,6 +271,23 @@ try {
   state.workers[0].reasoning = "medium";
   publish();
   await journal.filter({ hasText: "Reasoning: medium" }).waitFor();
+  const dismiss = p.getByRole("button", { name: "Dismiss update", exact: true });
+  assert.equal(await dismiss.count(), 0);
+  const original = state.workers[0];
+  state.workers[0] = {
+    ...original, provider: "claude-code", status: "completed",
+    since: new Date().toISOString(),
+    completion: { id: "claude-result", current: true, unread: true, message: "Review complete." },
+  };
+  publish();
+  await dismiss.waitFor();
+  if (process.env.TOWER_CAPTURE)
+    await p.screenshot({ path: "test-results/tower/claude.jpg" });
+  await dismiss.click();
+  await dismiss.waitFor({ state: "hidden" });
+  assert.deepEqual(reads.splice(0), ["claude-result"]);
+  state.workers[0] = original;
+  publish();
   await click("Close");
   state.workers.push({
     ...state.workers[0],

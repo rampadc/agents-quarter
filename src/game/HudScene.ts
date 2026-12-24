@@ -599,10 +599,10 @@ export class HudScene extends Phaser.Scene {
     const metadata = [
       source?.projectName ? `Project · ${source.projectName}` : "Project · Unassigned",
       stoppedReason(source?.status),
-      source?.model ? `Model · ${source.model}` : "Model not exposed by Codex",
+      source?.model ? `Model · ${source.model}` : "Model unavailable",
       source?.reasoning
         ? `Reasoning · ${source.reasoning}`
-        : "Reasoning setting not exposed by Codex",
+        : "Reasoning setting unavailable",
       source?.parentId
         ? `Parent · ${parent?.name || "Session outside this visible project"}`
         : "",
@@ -652,7 +652,7 @@ export class HudScene extends Phaser.Scene {
   private setTask(task: string) {
     const label = this.workerTask;
     if (!label) return;
-    const content = task || "Codex has not exposed a task or chat title";
+    const content = task || "Task and session title unavailable";
     if (this.lastTask === content) return;
     this.lastTask = content;
     const lines = label.getWrappedText(content);
@@ -683,8 +683,8 @@ export class HudScene extends Phaser.Scene {
     );
     if (parent?.sessionTitle) return `Parent chat · ${parent.sessionTitle}`;
     return source?.projectName
-      ? `Project · ${source.projectName} — current task title not exposed by Codex`
-      : "Current task title not exposed by Codex";
+      ? `Project · ${source.projectName} — current task title unavailable`
+      : "Current task title unavailable";
   }
   private elevatorRows() {
     return Math.max(2, Math.min(8, Math.floor((this.scale.height - 350) / 40)));

@@ -1,4 +1,6 @@
 import type { OfficeClient, OfficeWorker } from "../game/client";
+import { dismissUpdates } from "../game/dismiss";
+import { hasUnreadCompletion } from "../game/worker-details";
 import type { EventRecord } from "../../server/domain";
 
 export function modelDetails(
@@ -103,9 +105,16 @@ export function laptopView(client: OfficeClient) {
   document.body.append(screen);
   screen.querySelector("button")!.onclick = () => screen.close();
   const log = screen.querySelector("ol")!;
+  const dismiss = document.createElement("button");
+  const feedback = document.createElement("span");
+  feedback.setAttribute("role", "status");
+  screen.querySelector("h3")!.before(dismiss, feedback);
+  let displayed: string | undefined;
   let id: string | undefined,
     version = 0;
   screen.onclose = () => {
+    feedback.textContent = "";
+    displayed = undefined;
     id = undefined;
     version++;
     log.replaceChildren();
@@ -117,6 +126,29 @@ export function laptopView(client: OfficeClient) {
       return;
     }
     screen.querySelector("h2")!.textContent = worker.name;
+    const result = worker.provider === "claude-code" &&
+      worker.type !== "subagent" && hasUnreadCompletion(worker)
+      ? worker.completion?.id : undefined;
+    dismiss.hidden = !result;
+    if (displayed !== result) {
+      displayed = result;
+      feedback.textContent = "";
+      dismiss.disabled = false;
+      dismiss.textContent = "Dismiss update";
+      dismiss.onclick = async () => {
+        if (!result || result !== displayed) return;
+        dismiss.disabled = true;
+        feedback.textContent = "";
+        try {
+          await dismissUpdates(client, [{ worker: worker.id, id: result }]);
+          if (displayed === result) dismiss.hidden = true;
+        } catch {
+          if (displayed !== result) return;
+          dismiss.disabled = false;
+          feedback.textContent = " Could not dismiss this update. Try again.";
+        }
+      };
+    }
     screen.querySelector(".agent-model")!.textContent =
       (worker.type === "subagent" ? "Subagent" : "Agent") +
       " · " +
