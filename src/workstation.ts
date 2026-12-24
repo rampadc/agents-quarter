@@ -890,8 +890,8 @@ function pose(frame: number, march?: number, phase?: number, gesture?: number) {
   const point =
     gesture === undefined ? 0 : ease(4, 13, gesture) - ease(27, 37, gesture);
   if (gesture !== undefined) {
-    head.rotation.y = 0.42 * Math.sin((gesture * pi) / 24) * (1 - point);
-    head.rotation.x = 0.095 * Math.sin((gesture * pi) / 12);
+    head.rotation.y = 0.23 * Math.sin((gesture * pi) / 12) * (1 - point);
+    head.rotation.x = 0.08 * Math.sin((gesture * pi) / 12);
     body.rotation.x -= point * 0.08;
   }
   if (rest) {

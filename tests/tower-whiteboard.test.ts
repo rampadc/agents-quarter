@@ -83,6 +83,80 @@ test("A desk visit reverses the chair animation, reaches the board, then returns
   assert.equal(a.seat, 0);
 });
 
+function planningGroup(count: number) {
+  const actors = new Shifts(() => 20, count);
+  const paths = Array.from({ length: count }, (_, i) => {
+    const path = new CurvePath<Vector3>();
+    path.add(new LineCurve3(new Vector3(i, 0, 0), new Vector3(i - 4, 0, -4)));
+    return path;
+  });
+  const board = new Outings(new FloorGrid(), paths);
+  actors.sync(paths.map((_, i) => worker(String(i), "planning")), true);
+  board.sync(actors.actors, true, now);
+  return { actors, board, team: [...actors.actors.values()] };
+}
+
+test("Whiteboard speakers take turns without snapping at a handoff or the loop", () => {
+  for (const count of [1, 2, 3, 4]) {
+    const { board, team } = planningGroup(count);
+    const poses = (frame: number) => team.map((a) => board.pose(a, frame)!);
+    let previous = poses(0);
+    for (let frame = 1; frame <= 48 * count; frame++) {
+      const current = poses(frame);
+      assert.equal(
+        current.findIndex((p) => p.gesture < 48),
+        Math.floor(frame / 48) % count,
+      );
+      current.forEach((pose, i) => {
+        assert.ok(pose.atBoard);
+        const yaw = (m: typeof pose.root) =>
+          Math.atan2(m.elements[8], m.elements[0]);
+        assert.ok(Math.abs(yaw(pose.root) - yaw(previous[i].root)) < 0.1);
+        assert.ok(pose.gesture >= 0 && pose.gesture < 72);
+        if (pose.gesture < 48) assert.equal(pose.gesture, frame % 48);
+        assert.deepEqual(
+          pose.root.elements.slice(12),
+          previous[i].root.elements.slice(12),
+        );
+      });
+      previous = current;
+    }
+    assert.deepEqual(previous, poses(0));
+    if (count > 1) {
+      const before = poses(40);
+      const during = poses(44);
+      // The incoming speaker starts turning before the outgoing speaker.
+      assert.notDeepEqual(during[1].root, before[1].root);
+      assert.deepEqual(during[0].root, before[0].root);
+      assert.notEqual(during[0].gesture, during[1].gesture);
+    }
+  }
+});
+
+test("A new listener keeps the current speaker's gesture intact and can take over", () => {
+  const { actors, board, team } = planningGroup(3);
+  const [first, second, third] = team;
+  const tick = () =>
+    actors.tick(undefined, (a) => board.advance(a, () => true));
+  // Begin with two at the board. A third walks over while the first is speaking.
+  third.worker = worker("2", "testing");
+  board.sync(actors.actors, false, now);
+  for (let i = 0; i < 180; i++) tick();
+  assert.equal(board.pose(third), undefined);
+  third.worker = worker("2", "planning");
+  board.sync(actors.actors, false, now);
+  const clock = 2 * 48 + 17;
+  assert.equal(board.pose(first, clock)?.gesture, 17);
+  for (let i = 0; i < 180; i++) tick();
+  assert.ok(board.pose(third, clock + 1)?.atBoard);
+  assert.equal(board.pose(first, clock + 1)?.gesture, 18);
+  first.worker = worker("0", "testing");
+  board.sync(actors.actors, false, now);
+  tick();
+  assert.equal(board.pose(second, clock + 2)?.gesture, 0);
+  assert.equal(board.pose(third, clock + 50)?.gesture, 0);
+});
+
 test("Waiting agents share the break areas and reclaim their own desks", () => {
   const actors = new Shifts(() => 30, 2);
   const grid = new FloorGrid();

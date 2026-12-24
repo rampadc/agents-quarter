@@ -14,6 +14,9 @@ function takingBreak(a: Shift) {
 }
 const activities = ["tea", "sofa", "library", "garden"] as const;
 const sitFrames = 13;
+const turnFrames = 48;
+const turnRadius = 8;
+const maxDelay = 6;
 
 // Walking positions use the floor grid. Raise feet over the tea platform step.
 function elevation(p: V) {
@@ -32,6 +35,7 @@ type Trip = {
   cursor: number;
   returning: boolean;
   angle: number;
+  lastBoardFrame?: number;
 };
 function occupied(t: Trip) {
   const foot = t.path[t.cursor];
@@ -42,6 +46,7 @@ function occupied(t: Trip) {
 }
 export class Outings {
   private trips = new Map<Shift, Trip>();
+  private discussion?: { group: Trip[]; start: number; first: number };
   reasons: ReturnType<typeof boardRequests> = new Map();
   get pending() {
     return this.trips.size > 0;
@@ -82,7 +87,10 @@ export class Outings {
     now: number,
     events: ActivityFeed = [],
   ) {
-    if (initial) this.trips.clear();
+    if (initial) {
+      this.trips.clear();
+      this.discussion = undefined;
+    }
     const wanted = boardRequests(
       Array.from(actors.values())
         .filter((a) => !a.leaving)
@@ -170,6 +178,29 @@ export class Outings {
   onPath(a: Shift) {
     return !!this.trips.get(a)?.cursor;
   }
+  private boardTime(group: Trip[], clock: number) {
+    const previous = this.discussion;
+    if (!previous || clock < previous.start) {
+      this.discussion = { group, start: 0, first: 0 };
+    } else if (
+      group.length !== previous.group.length ||
+      group.some((member, i) => member !== previous.group[i])
+    ) {
+      // A change in attendance must not reassign a speaker mid-gesture.
+      const elapsed = clock - previous.start;
+      const turn = previous.first + Math.floor(elapsed / turnFrames);
+      const speaker = previous.group[turn % previous.group.length];
+      const index = group.indexOf(speaker);
+      const next = group.findIndex((member) => member.slot > speaker.slot);
+      this.discussion = {
+        group,
+        first: index >= 0 ? index : Math.max(0, next),
+        start: index >= 0 ? clock - (elapsed % turnFrames) : clock,
+      };
+    }
+    const { start, first } = this.discussion!;
+    return clock - start + first * turnFrames;
+  }
   pose(a: Shift, clock = 0) {
     const t = this.trips.get(a);
     if (!t?.cursor) return;
@@ -183,9 +214,34 @@ export class Outings {
       const group = [...this.trips.values()].filter(
         (o) => !o.spot && o.cursor === o.path.length - 1,
       );
-      const lead = group[Math.floor(clock / 48) % group.length];
-      gesture = lead === t ? clock % 48 : 48 + ((clock + a.seat * 9) % 24);
-      angle = Math.sign(t.slot - lead.slot) * 0.48;
+      const time = this.boardTime(group, clock);
+      const turn = Math.floor(time / turnFrames);
+      const phase = time % turnFrames;
+      const lead = group[turn % group.length];
+      // The next speaker anticipates the handoff. Listeners follow in their
+      // own time, and the previous speaker finishes lowering their hand first.
+      const handoff = time + turnRadius + maxDelay;
+      const next = Math.floor(handoff / turnFrames);
+      const from = group[(next + group.length - 1) % group.length];
+      const to = group[next % group.length];
+      const facing = (speaker: Trip) => Math.sign(t.slot - speaker.slot) * 0.48;
+      const delay = t === to ? -4 : t === from ? 6 : (t.slot + to.slot) % 4;
+      const elapsed = (handoff % turnFrames) - maxDelay - delay;
+      const blend = MathUtils.smoothstep(elapsed, 0, 2 * turnRadius);
+      angle = MathUtils.lerp(facing(from), facing(to), blend);
+      // Bound the turn even if someone arrives or leaves between two poses.
+      if (t.lastBoardFrame !== undefined && clock >= t.lastBoardFrame) {
+        const step = (clock - t.lastBoardFrame) * 0.09;
+        angle = MathUtils.clamp(angle, t.angle - step, t.angle + step);
+      }
+      t.angle = angle;
+      t.lastBoardFrame = clock;
+      // Vary when each listener nods, returning to the shared neutral pose
+      // before the next speaker raises a hand.
+      const lag = Math.round(
+        (t.slot + 1) * Math.sin((phase * Math.PI) / turnFrames),
+      );
+      gesture = lead === t ? phase : 48 + ((phase - lag) % 24);
     } else if (arrived && t.spot) {
       angle = t.spot.angle;
       if (t.spot.seat)
