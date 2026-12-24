@@ -19,7 +19,7 @@ const FILES_PER_SCAN = 24
 const SCAN_BYTES = 8 * 1024 * 1024
 const COLLECTED_LINE = /^\{\s*"timestamp":\s*"[^"]+",\s*(?:"ordinal":\s*\d+,\s*)?"type":\s*"(?:session_meta|turn_context|event_msg|response_item)",/
 const EVENT_KIND = /"type":\s*"event_msg",\s*"payload":\s*\{\s*"type":\s*"([^"]+)"/
-const USER_INPUT_CALL = /"type":\s*"response_item",\s*"payload":\s*\{\s*"type":\s*"function_call",.*?"name":\s*"(?:request_user_input|request_user_input_async)"\s*,/
+const TRACKED_CALL = /"type":\s*"response_item",\s*"payload":\s*\{\s*"type":\s*"function_call",.*?"name":\s*"(?:request_user_input|request_user_input_async|update_plan)"\s*,/
 const USER_INPUT_RETURN = /"type":\s*"response_item",\s*"payload":\s*\{\s*"type":\s*"function_call_output",.*?"call_id":\s*"([\w.:-]{1,128})"\s*,/
 const NOTICE_DETAILS_VERSION = 2
 const COLLECTED_EVENTS = new Set([
@@ -89,7 +89,7 @@ function parseRecord(raw, settingsOnly = false) {
   if (!COLLECTED_LINE.test(prefix)) return
   const kind = prefix.match(EVENT_KIND)?.[1]
   if (settingsOnly && kind !== 'thread_settings_applied' && !/"type":\s*"turn_context"/.test(prefix)) return
-  if (/"type":\s*"response_item"/.test(prefix) && !USER_INPUT_CALL.test(prefix)) return
+  if (/"type":\s*"response_item"/.test(prefix) && !TRACKED_CALL.test(prefix)) return
   if (kind && !COLLECTED_EVENTS.has(kind)) return
   if ((kind === 'item_completed' || kind === 'item_started') && !/"(?:SubAgentActivity|CommandExecution|FileChange|McpToolCall|ImageView|WebSearch)"/.test(prefix)) return
   try {
@@ -206,6 +206,13 @@ function rolloutEvent(record, context, pendingQuestions) {
   const at = dateString(record.timestamp)
   if (record.type === 'response_item' && pendingQuestions) {
     const callId = identifier(entry.call_id)
+    // A plan revision is a visual cue only. Never collect its arguments or
+    // change the worker's status, collaboration mode, or tool lifecycle.
+    if (entry.type === 'function_call' && entry.name === 'update_plan' && callId) {
+      return codexEvent(context, 'agent.metadata_updated', at, {
+        turnId, key: 'plan-' + callId, payload: { tool: 'update_plan' },
+      })
+    }
     if (entry.type !== 'function_call' || !['request_user_input', 'request_user_input_async'].includes(entry.name) || !callId) return
     try {
       const input = JSON.parse(entry.arguments)
