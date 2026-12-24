@@ -2,9 +2,9 @@
 
 Agents Tower is a local 3D viewer for Codex Desktop. Find a project in the tower, see which agents need input, and inspect recent activity. Questions and approvals stay in Codex.
 
-![A courtyard office beside the tower at night, with close-ups of agents working at desks, planning at the whiteboard, sipping tea and relaxing on the sofa](screenshots/agents-tower.jpg)
+![The tower opens between its rooftop and plaza to show agents working at desks, planning at a whiteboard, sipping tea, reading, checking a phone on the sofa and watering plants](screenshots/agents-tower.jpg)
 
-*Six views from the running app with synthetic projects and agents.*
+*Between turns, agents can take a break and return to their desks when you continue the conversation. These scenes use synthetic agents in the running app.*
 
 [Design brief](docs/TOWER-DESIGN.md) · [Architecture](docs/ARCHITECTURE.md)
 
