@@ -47,7 +47,7 @@ const seats = () => page.evaluate(() => {
 });
 try {
   mkdirSync('screenshots', {recursive:true});
-  await page.goto('/');
+  await page.goto('/classic.html');
   await page.waitForFunction(() => (window as any).__quarter?.scene.getScene('office')?.roomPopulation === 16);
   await page.waitForTimeout(3000);
   const initial = await seats();

@@ -57,7 +57,7 @@ const assertRestoredPacked = async () => {
 };
 
 try {
-  await page.goto('/');
+  await page.goto('/classic.html');
   await page.waitForFunction(() => (window as any).__quarter?.scene.getScene('office')?.workers.length > 0);
   await page.waitForFunction(id => (window as any).__quarter.scene.getScene('office').workers.some((w: any) => w.id === id), worker.id);
   await page.evaluate((id) => (window as any).__quarter.scene.getScene('office').select(id), worker.id);

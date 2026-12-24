@@ -77,6 +77,7 @@ const mimeTypes: Record<string, string> = {
   ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".png": "image/png",
+  ".wav": "audio/wav",
   ".webp": "image/webp",
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
@@ -648,7 +649,7 @@ if (
 ) {
   const { application, port } = await createApplication();
   await application.listen({ host: "127.0.0.1", port });
-  console.log("Agents Quarter is listening at " + application.listeningOrigin);
+  console.log("Agents Tower is listening at " + application.listeningOrigin);
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.once(signal, () => {
       void application.close();

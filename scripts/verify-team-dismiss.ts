@@ -48,7 +48,7 @@ await page.route('**/api/**', async route => {
 const send = () => socket.send(JSON.stringify({ type: 'state', state }));
 const dialog = page.getByRole('dialog');
 try {
- await page.goto('/');
+ await page.goto('/classic.html');
  await page.waitForFunction(() => (window as any).__quarter?.scene.getScene('office')?.roomPopulation === 11);
  await page.evaluate(() => { (window as any).__fixtureControls=[]; (window as any).__quarter.events.on('room-control',(key:string)=>(window as any).__fixtureControls.push(key)); });
  for(const [index,status] of ['completed','idle','interrupted'].entries()) {

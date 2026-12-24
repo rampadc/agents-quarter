@@ -1,18 +1,135 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-tower="live">
   <head>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta charset="UTF-8" />
+    <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#e9e7de" />
-    <meta
-      name="description"
-      content="A local, living office for your AI workforce."
-    />
-    <title>Agents Quarter — your workforce, at work</title>
+    <title>Agents Tower</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        background: #142329;
+        color: #ffeacd;
+        margin: 0;
+        font: 15px system-ui;
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+      }
+      header,
+      footer,
+      nav {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      header,
+      footer {
+        padding: 14px 3vw;
+      }
+      header {
+        justify-content: space-between;
+      }
+      small {
+        letter-spacing: 0.16em;
+        color: #dfbc87;
+      }
+      b {
+        font-size: 19px;
+        display: block;
+      }
+      button {
+        background: #23383d;
+        border: 1px solid #526265;
+        color: inherit;
+        padding: 9px 13px;
+        border-radius: 9px;
+        cursor: pointer;
+        font: inherit;
+      }
+      button.on,
+      button:hover {
+        color: #162528;
+        background: #ffdaa2;
+      }
+      main {
+        flex: 1;
+        min-height: 0;
+        position: relative;
+        margin: 0 2vw;
+        overflow: hidden;
+        border-radius: 18px;
+        background: #213339;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      span {
+        position: absolute;
+        left: 2%;
+        top: 3%;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.1em;
+        color: #f3d4a9;
+      }
+      span:nth-child(even) {
+        left: 52%;
+      }
+      span:nth-child(n + 3) {
+        top: 53%;
+      }
+      input {
+        flex: 1;
+        accent-color: #e9b879;
+      }
+      output {
+        font-variant-numeric: tabular-nums;
+      }
+      #phase {
+        min-width: 150px;
+      }
+      a {
+        color: inherit;
+      }
+      @media (max-width: 720px) {
+        body {
+          font-size: 12px;
+        }
+        header,
+        footer {
+          padding: 8px;
+        }
+        button {
+          padding: 7px;
+        }
+        #phase {
+          min-width: 80px;
+        }
+      }
+    </style>
   </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+  <body class="sky">
+    <header>
+      <div><small>AGENTS TOWER</small><b>Office Tower</b></div>
+      <nav></nav>
+    </header>
+    <main><div id="labels"></div></main>
+    <footer>
+      <button id="play">Pause</button><button id="reset">↺</button
+      ><strong id="phase">Assembling…</strong
+      ><input
+        aria-label="Timeline"
+        type="range"
+        min="0"
+        max="179"
+        value="0"
+      /><output></output><button id="speed">1×</button>
+    </footer>
+    <script type="module" src="/src/workstation.ts"></script>
   </body>
 </html>

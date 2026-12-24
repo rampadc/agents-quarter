@@ -34,7 +34,7 @@ const scene = async () => page.evaluate(() => {
 });
 try {
   await page.request.patch('/api/preferences', { headers: { Origin: new URL(baseURL).origin }, data: { mode: 'demo', privacyMode: false } });
-  await page.goto('/');
+  await page.goto('/classic.html');
   await page.waitForFunction(() => (window as any).__quarter?.scene.getScene('office')?.scene.isActive());
   await check('Canvas controls pause, resume, zoom and fit', async () => {
     const before = await scene();
