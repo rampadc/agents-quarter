@@ -1,12 +1,12 @@
 # Claude Code
 
-Agents Tower can show Claude Code sessions beside Codex ones. It is off until you add the hooks yourself. It only observes: it never answers, approves or changes a session.
+Agents Quarter can show Claude Code sessions beside Codex ones. It is off until you add the hooks yourself. It only observes: it never answers, approves or changes a session.
 
 **Not yet tried with a live Claude Code session.** Tests use made-up messages in the shape the [hooks reference](https://code.claude.com/docs/en/hooks) described on 2026-12-23.
 
 ## Turn it on
 
-You need macOS or Linux, and Agents Tower must have run at least once.
+You need macOS or Linux, and Agents Quarter must have run at least once.
 
 1. Check the hook works on a made-up session:
 
@@ -14,10 +14,10 @@ You need macOS or Linux, and Agents Tower must have run at least once.
    npm run claude-code -- test
    ```
 
-2. Print the settings. Name each folder whose work you want to see. No work outside those folders is recorded.
+2. Print the settings. Name each folder whose work you want to see. Outside those folders, hooks queue only the closing notes described below.
 
    ```sh
-   npm run claude-code -- print --root ~/projects/relay
+   npm run --silent claude-code -- print --root ~/projects/relay
    ```
 
 3. Merge the printed `hooks` into a Claude Code [settings file](https://code.claude.com/docs/en/settings). This command never edits one for you.
@@ -38,7 +38,7 @@ If you use a different data directory, add `--data-dir FOLDER` to `print`.
 | Model and effort | What the message reported. Needs Claude Code 2.1.345 or later for every event |
 | Time | When the hook ran. The message has no time of its own |
 
-Unavailable, and shown that way: chat title, task, progress and read receipts. A finished turn stays unread until you choose **Dismiss update**.
+Unavailable, and shown that way: chat title, task, progress and read receipts. In the Tower, choose **Inspect agent → Dismiss update** to clear a main session’s notification. In Classic Office, inspecting the session marks the update as read.
 
 ## What it keeps
 
@@ -48,7 +48,7 @@ Prompts, commands, tool input and results, transcripts, transcript paths, error 
 
 Excluded projects are checked before an event is queued and again before it is stored. A linked folder is checked under both its names.
 
-When a turn or session ends outside your folders, a blank note with only its identifiers and time is queued. It closes a worker you can already see. Otherwise it is thrown away within seconds.
+When a turn or session ends outside your folders, a blank note with only its identifiers and time is queued. It closes a worker you can already see. Otherwise the service discards it on collection.
 
 ## Limits
 

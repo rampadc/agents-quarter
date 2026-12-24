@@ -1700,7 +1700,7 @@ furnish()
           classic.textContent = "Classic office";
           bar.append(menu, classic);
         }
-        document.title = live ? "Agents Tower" : "Office Tower";
+        document.title = live ? "Agents Quarter" : "Office Tower";
       }
     }
     names.forEach((name, i) => {

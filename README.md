@@ -1,6 +1,6 @@
-# Agents Tower
+# Agents Quarter
 
-Agents Tower is a local 3D viewer for Codex Desktop and Claude Code. Find a project in the tower, see which agents need input, and inspect recent activity. Questions and approvals stay in the original app.
+Agents Quarter is a local viewer for Codex Desktop and Claude Code. Explore the 3D Tower or switch to the original pixel-art Classic Office. Find a project in the tower, see which agents need input, and inspect recent activity. Questions and approvals stay in the original app.
 
 ![The tower opens between its rooftop and plaza to show agents working at desks, planning at a whiteboard, sipping tea, reading, checking a phone on the sofa and watering plants](screenshots/agents-tower.jpg)
 
@@ -17,9 +17,26 @@ npm ci
 npm run dev
 ```
 
-Open [Agents Tower](http://127.0.0.1:5175). Project discovery is opt-in. Use **Import local Codex sessions** on the empty tower or **Classic office → Office menu → Connections**. Open **Settings → Projects & inbox** to preview a case-insensitive project name regex and show or hide the matches. The action applies once and skips ignored and excluded projects.
+Open [Agents Quarter](http://127.0.0.1:5175). Project discovery is opt-in.
 
 For a production build, run `npm run build` and `npm start`, then open [port 4310](http://127.0.0.1:4310).
+
+### Connect Codex Desktop
+
+Choose **Import local Codex sessions** in the empty tower or **Classic Office → Office menu → Connections**. In **Settings → Projects & inbox**, preview a project name pattern and apply it to show or hide matches. Ignored and excluded projects stay unchanged.
+
+### Connect Claude Code
+
+On macOS or Linux, start Agents Quarter once. From the repository, run the synthetic hook test and print settings for the folder you want to observe. Replace the example path with your own.
+
+```sh
+npm run claude-code -- test
+npm run --silent claude-code -- print --root ~/projects/my-app
+```
+
+Merge the printed `hooks` into your Claude Code settings, then start a new session in that folder. The command never edits settings. See the [hook guide](docs/integrations-claude-code.md) for multiple folders, privacy and removal.
+
+Claude Code support has been tested with synthetic events only.
 
 ## Explore the tower
 
@@ -31,7 +48,7 @@ For a production build, run `npm run build` and `npm start`, then open [port 431
 | Break areas | Agents sip tea, turn pages in the library, water plants in the garden or scroll through their phones on the sofa. Main Codex and Claude Code agents also take a break after each turn. They keep their desks and return when work resumes. After 30 minutes they leave the floor. Adjust this in Settings under **Inactive / departure interval**. Finished subagents leave immediately. If the break areas are full, they wait at their desks. |
 | Speech bubbles | **?** means a question, **!** flags an item that needs attention, and **…** indicates communication. |
 
-Click an agent or their bubble to walk over with your assistant. Choose **Inspect agent** to see recorded activity on their laptop. The roster keeps unread results after agents leave. **Dismiss finished subagent updates** clears those notifications for the current project and leaves running jobs alone.
+Click an agent or their bubble to walk over with your assistant. Choose **Inspect agent** to see recorded activity on their laptop. The roster keeps unread results after agents leave. **Dismiss finished subagent updates** clears those notifications for the current project and leaves running jobs alone. For a completed main Claude Code turn, open its laptop journal and choose **Dismiss update**.
 
 ### Controls
 
@@ -41,8 +58,23 @@ Click an agent or their bubble to walk over with your assistant. Choose **Inspec
 - Use **Lobby & gallery** to visit the shared ground floor. Floors 2–4 house the coffee hall, conference centre and staff lounge.
 - [Classic office](http://127.0.0.1:5175/classic.html) retains the original Phaser view, organisation tree and notification controls.
 
+## Classic Office
+
+The original pixel-art office remains available at [Classic Office](http://127.0.0.1:5175/classic.html). Projects have floors, subagents share desks, and agents in Plan mode head to the whiteboard. See the [Classic Office guide](docs/classic-office.md) for controls and setup.
+
+![Classic Office with sixteen synthetic workers](screenshots/fixture-four-seat-islands.png)
+
+<details>
+<summary>View the Classic Office close-up</summary>
+
+![Close-up of synthetic workers in Classic Office](screenshots/fixture-four-seat-island-closeup.png)
+
+</details>
+
+All screenshots show synthetic agents.
+
 ## Local data
 
-Codex import is opt-in and reads local session files. [Claude Code setup](docs/integrations-claude-code.md) uses optional hooks for folders you select on macOS or Linux. Agents Tower keeps selected events and short question or completion excerpts on your machine. Turn on privacy mode before sharing your screen.
+Codex import is opt-in and reads local session files. [Claude Code setup](docs/integrations-claude-code.md) uses optional hooks for folders you select on macOS or Linux. Agents Quarter keeps selected events and short question or completion excerpts on your machine. Turn on privacy mode before sharing your screen.
 
 [Codex setup and optional hooks](docs/integrations-codex.md) · [Claude Code hooks](docs/integrations-claude-code.md) · [Local data and service](docs/backend.md) · [Verification](docs/VERIFICATION.md) · [3D asset credits](public/workstation/CREDITS.md) · [Apache-2.0 license](LICENSE)

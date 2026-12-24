@@ -661,7 +661,7 @@ if (
 ) {
   const { application, port } = await createApplication();
   await application.listen({ host: "127.0.0.1", port });
-  console.log("Agents Tower is listening at " + application.listeningOrigin);
+  console.log("Agents Quarter is listening at " + application.listeningOrigin);
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.once(signal, () => {
       void application.close();

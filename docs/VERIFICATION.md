@@ -1,6 +1,6 @@
 # Verification record
 
-## Agents Tower
+## Agents Quarter
 
 Use Node 22.12 or later in the Node 22 release line. From a clean checkout, run `npm ci`, `npm test` and `npm run build`. To exercise the built UI with synthetic projects, install Chromium with `npx playwright install chromium` and serve the build with `npx vite preview --host 127.0.0.1 --port 5175 --strictPort`. In a second terminal run
 

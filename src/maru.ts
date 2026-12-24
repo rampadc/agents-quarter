@@ -587,7 +587,7 @@ export function maru(
   root.innerHTML =
     '<div class="signature"><small>CITY CENTRE</small><h1>Office Tower</h1></div><div class="directory"></div><div class="views"><button title="Rotate left">↶</button><button>Plaza</button><button class="on">Tower</button><button>Roof</button><button title="Rotate right">↷</button></div>';
   if (tenants) {
-    root.querySelector("h1")!.textContent = "Agents Tower";
+    root.querySelector("h1")!.textContent = "Agents Quarter";
     root.querySelector(".views")!.remove();
   }
   stage.append(root);
