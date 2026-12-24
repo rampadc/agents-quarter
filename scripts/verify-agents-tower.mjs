@@ -145,7 +145,7 @@ try {
       "click",
       () => {
         window.ts = [performance.now()];
-        const sample = (t) => {
+        const sample = () => {
           if (
             !window.ready &&
             document.querySelector(".cutaway canvas").getAnimations().length

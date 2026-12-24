@@ -621,7 +621,7 @@ export function maru(
     directory.append(search, panel, none);
     search.oninput = () => updateDirectory();
   }
-  const cards = listings.map((p, i) => {
+  const cards = listings.map((p) => {
     const b = document.createElement("button");
     b.innerHTML =
       "<i>" +
