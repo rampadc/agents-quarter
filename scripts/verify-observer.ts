@@ -20,7 +20,7 @@ try {
     const response = await page.request.patch(`/api/projects/${id}`, { headers: { Origin: new URL(baseURL).origin }, data: { visibility: 'visible' } });
     assert.ok(response.ok(), `Cannot reset fixture ${id}`);
   }
-  await page.goto('/');
+  await page.goto('/classic.html');
   await page.waitForFunction(() => (window as any).__quarter?.scene.getScene('office')?.scene.isActive());
   await check('Elevator chooses projects', async () => {
     await hudClick('Elevator'); await hudClick('Example Project Two');
@@ -78,7 +78,7 @@ try {
     try {
       await offline.route('**/api/**', route => route.abort());
       await offline.routeWebSocket('**/ws**', socket => socket.close());
-      await offline.goto('/');
+      await offline.goto('/classic.html');
       await offline.waitForFunction(() => (window as any).__quarter?.scene.getScene('office')?.scene.isActive());
       const state = await offline.evaluate(() => (window as any).__quarter.scene.getScene('office').snapshot());
       assert.equal(state.roomPopulation, 0); assert.equal(state.connection, false);

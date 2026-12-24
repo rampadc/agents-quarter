@@ -836,3 +836,4 @@ body {
 .office-tree-visibility input:disabled { background: inherit; opacity: 1; }
 
 .event-journal small { overflow-wrap: anywhere; line-height: 1.5; }
+#returnTower{position:absolute;right:12px;bottom:8px;z-index:2;background:#132737;color:#ffe9c5;padding:5px 10px;font:13px system-ui;border-radius:5px;text-decoration:none}

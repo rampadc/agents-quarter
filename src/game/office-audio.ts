@@ -1,9 +1,11 @@
+import { RoomCue } from "./room-cues";
 import { roomWidth, type PreviewWorker } from "./simulation";
 
-type AudibleWorker = Pick<PreviewWorker, "id" | "pose" | "position" | "status">;
+export type AudibleWorker = Pick<PreviewWorker, "id" | "pose" | "position" | "status"> & {level?: number; pan?: number; talking?: boolean; writing?: boolean};
 
 function isMurmuring(worker: AudibleWorker, workers: readonly AudibleWorker[], talkingIds?: ReadonlySet<string>) {
   if (talkingIds) return talkingIds.has(worker.id);
+  if (worker.talking !== undefined) return worker.talking;
   if (worker.status !== "collaborating" && worker.status !== "delegating") return false;
   return workers.some((other) => other.id !== worker.id &&
     Math.hypot(other.position.x - worker.position.x, other.position.y - worker.position.y) <= 2.25);
@@ -38,11 +40,32 @@ type AudioSession = {
   context: AudioContext;
   noise: AudioBuffer;
   master: GainNode;
+  indoor: GainNode;
+  city?: GainNode;
+  board?: RoomCue;
   pending: AbortController;
   ready: Promise<boolean>;
 };
 
 export class OfficeAudio {
+  constructor(private readonly ambience?: string, private readonly exterior?: string) {}
+  private outside = true;
+
+  setOutside(outside: boolean) {
+    if (this.outside === outside) return;
+    this.outside = outside;
+    const session = this.session;
+    if (!session?.city) return;
+    const now = session.context.currentTime;
+    for (const bus of [session.city, session.indoor]) {
+      const gain = bus.gain;
+      const current = gain.value;
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(current, now);
+      gain.linearRampToValueAtTime(Number((bus === session.city) === outside), now + 1);
+    }
+  }
+
   private session: AudioSession | undefined;
   private disposed = false;
   private audible = false;
@@ -69,19 +92,48 @@ export class OfficeAudio {
       const samples = noise.getChannelData(0);
       for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
 
-      const fan = context.createBufferSource();
-      fan.buffer = noise;
-      fan.loop = true;
-      const filter = context.createBiquadFilter();
-      filter.type = "lowpass";
-      filter.frequency.value = 315;
-      const level = context.createGain();
-      level.gain.value = 0.16;
-      fan.connect(filter).connect(level).connect(master);
-      fan.start();
-
       const audioContext = context;
       const pending = new AbortController();
+      const city = this.exterior ? context.createGain() : undefined;
+      const indoor = city ? context.createGain() : master;
+      if (city) {
+        city.gain.value = Number(this.outside);
+        indoor.gain.value = Number(!this.outside);
+        city.connect(master);
+        indoor.connect(master);
+      }
+      // Both loops keep their place while the camera travels between views.
+      async function loop(url: string, bus: GainNode) {
+        try {
+          const response = await fetch(url, {signal: pending.signal});
+          if (!response.ok) throw new Error(response.statusText);
+          const buffer = await audioContext.decodeAudioData(await response.arrayBuffer());
+          if (pending.signal.aborted) return;
+          const source = audioContext.createBufferSource();
+          source.buffer = buffer;
+          source.loop = true;
+          source.connect(bus);
+          source.start();
+        } catch (error) {
+          if (!pending.signal.aborted) console.warn("Could not load ambience", url, error);
+        }
+      }
+      if (this.ambience) {
+        void loop(this.ambience, indoor);
+        if (city && this.exterior) void loop(this.exterior, city);
+      } else {
+        const fan = context.createBufferSource();
+        fan.buffer = noise;
+        fan.loop = true;
+        const filter = context.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.value = 315;
+        const level = context.createGain();
+        level.gain.value = 0.16;
+        fan.connect(filter).connect(level).connect(master);
+        fan.start();
+
+      }
       const cancelled = new Promise<boolean>((resolve) => {
         pending.signal.addEventListener("abort", () => resolve(false), { once: true });
       });
@@ -94,7 +146,8 @@ export class OfficeAudio {
         return false;
       });
       const ready = Promise.race([resumed, cancelled]);
-      this.session = { context, noise, master, pending, ready };
+      const board = city ? new RoomCue(context, indoor, pending.signal) : undefined;
+      this.session = { context, noise, master, indoor, city, board, pending, ready };
       document.addEventListener("visibilitychange", this.syncAudibility);
       return ready;
     } catch {
@@ -119,10 +172,10 @@ export class OfficeAudio {
     if (session.context.state !== "closed") void session.context.close().catch(() => {});
   }
 
-  update(workers: readonly PreviewWorker[], paused: boolean, talkingIds?: ReadonlySet<string>) {
+  update(workers: readonly AudibleWorker[], paused: boolean, talkingIds?: ReadonlySet<string>) {
     const session = this.session;
     if (!session) return;
-    this.occupied = workers.length > 0;
+    this.occupied = !!this.ambience || workers.length > 0;
     this.paused = paused;
     this.syncAudibility();
     if (!this.audible || session.context.state !== "running") return;
@@ -130,15 +183,16 @@ export class OfficeAudio {
     this.updateConversation(session, workers, talkingIds, now);
     if (now < this.nextUpdate) return;
     this.nextUpdate = now + 0.05;
+    session.board?.update(workers, now);
     this.voiceEnds = this.voiceEnds.filter((end) => end > now);
 
     for (const effect of effectNames) {
-      if (now < this.nextSound[effect] || this.voiceEnds.length >= 3 || (effect === "typing" && this.murmur)) continue;
+      if (now < this.nextSound[effect] || this.voiceEnds.length >= 3 || (effect === "typing" && !session.city && this.murmur)) continue;
       const candidates = workers.filter((worker) => worker.pose === (effect === "typing" ? "type" : "walk"));
       if (!candidates.length) continue;
       const sound = effects[effect];
       const worker = candidates[Math.floor(Math.random() * candidates.length)];
-      this.play(session, effect, worker.position.x, now);
+      this.play(session, effect, worker.position.x, now, worker.level, worker.pan);
       this.nextSound[effect] = now + sound.interval / Math.min(candidates.length, 2) + Math.random() * sound.jitter;
     }
   }
@@ -182,22 +236,24 @@ export class OfficeAudio {
     const candidates = alternatives.length ? alternatives : speakers;
     const speaker = candidates[Math.floor(Math.random() * candidates.length)];
     this.lastSpeaker = speaker.id;
-    this.playMurmur(session, speaker.position.x, now);
+    this.playMurmur(session, speaker, now);
   }
 
-  private playMurmur({ context, master }: AudioSession, x: number, now: number) {
+  private playMurmur({ context, indoor }: AudioSession, speaker: AudibleWorker, now: number) {
     const source = context.createOscillator();
     source.type = "sawtooth";
     const formants = [context.createBiquadFilter(), context.createBiquadFilter()];
     const envelope = context.createGain();
     envelope.gain.value = 0;
-    const pan = stereoPan(context, x);
+    const pan = stereoPan(context, speaker.position.x);
+    if (speaker.pan !== undefined) pan.pan.value = speaker.pan;
+    const volume = Math.sqrt(speaker.level ?? 1);
     for (const filter of formants) {
       filter.type = "bandpass";
       filter.Q.value = 3.4;
       source.connect(filter).connect(envelope);
     }
-    envelope.connect(pan).connect(master);
+    envelope.connect(pan).connect(indoor);
 
     const basePitch = 114 + Math.random() * 77;
     const syllables = 3 + Math.floor(Math.random() * 2);
@@ -211,7 +267,7 @@ export class OfficeAudio {
       source.frequency.linearRampToValueAtTime(pitch * (i === syllables - 1 ? 0.8 : 1.12), at + length);
       formants.forEach((filter, index) => filter.frequency.setValueAtTime(vowel[index], at));
       envelope.gain.setValueAtTime(0.0001, at);
-      envelope.gain.exponentialRampToValueAtTime(0.35 + Math.random() * 0.17, at + 0.025);
+      envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * (0.35 + Math.random() * 0.17)), at + 0.025);
       envelope.gain.exponentialRampToValueAtTime(0.0001, at + length);
       end += length + 0.027;
     }
@@ -229,7 +285,7 @@ export class OfficeAudio {
     this.nextMurmur = end + 0.13 + Math.random() * 0.2;
   }
 
-  private play({ context, noise, master }: AudioSession, effect: Effect, x: number, now: number) {
+  private play({ context, noise, indoor }: AudioSession, effect: Effect, x: number, now: number, level = 1, balance?: number) {
     const sound = effects[effect];
     const duration = sound.duration * (0.82 + Math.random() * 0.36);
     const source = context.createBufferSource();
@@ -240,10 +296,11 @@ export class OfficeAudio {
     filter.Q.value = 0.7;
     const envelope = context.createGain();
     envelope.gain.setValueAtTime(0.0001, now);
-    envelope.gain.exponentialRampToValueAtTime(sound.gain * (0.7 + Math.random() * 0.3), now + 0.003);
+    envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, level * sound.gain * (0.7 + Math.random() * 0.3)), now + 0.003);
     envelope.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     const pan = stereoPan(context, x);
-    source.connect(filter).connect(envelope).connect(pan).connect(master);
+    if (balance !== undefined) pan.pan.value = balance;
+    source.connect(filter).connect(envelope).connect(pan).connect(indoor);
     source.onended = () => {
       source.disconnect();
       filter.disconnect();

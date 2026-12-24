@@ -49,7 +49,7 @@ const send = () => socket.send(JSON.stringify({ type: 'state', state }));
 const dialog = page.getByRole('dialog');
 try {
   mkdirSync('screenshots', { recursive: true });
-  await page.goto('/');
+  await page.goto('/classic.html');
   await page.waitForFunction(() => (window as any).__quarter?.scene.getScene('office')?.roomPopulation === 11);
   await page.waitForTimeout(2500);
   const snapshot = await page.evaluate(() => (window as any).__quarter.scene.getScene('office').snapshot());

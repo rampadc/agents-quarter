@@ -1,6 +1,17 @@
 # Verification record
 
-## Windows and Codex Desktop
+## Agents Tower
+
+Use Node 22.12 or later in the Node 22 release line. From a clean checkout, run `npm ci`, `npm test` and `npm run build`. To exercise the built UI with synthetic projects, install Chromium with `npx playwright install chromium` and serve the build with `npx vite preview --host 127.0.0.1 --port 5175 --strictPort`. In a second terminal run
+
+```sh
+node scripts/verify-agents-tower.mjs
+node scripts/verify-tower-commons.mjs
+```
+
+The scripts intercept the state and WebSocket feeds. Set `TOWER_CAPTURE=1` to save screenshots under `test-results/tower/`. These checks cover the tower and shared floors. See the [visual review guide](design/visual-review.md) for independent review.
+
+## Classic office on Windows and Codex Desktop
 
 On 5 December 2026, a clean install and production build passed on Windows with Node.js 22.20.0. The test suite passed 69 tests and skipped one POSIX-only hook spool test. Codex Desktop `0.173.0-alpha.4.1` was detected and read-only import scanned 13 rollouts, accepted 240 events and populated eight Codex workers in a disposable data directory. The current project was present and all eight workers had model metadata.
 
@@ -8,7 +19,7 @@ Edge rendered both development and production builds and imported sessions throu
 
 All **69 automated tests**, strict TypeScript checking and the production build passed. The Phaser bundle retains a size advisory (about 480 KiB gzip). The tests cover event validation and ordering, snapshots and retention, source identity and delegation, privacy and exclusion, path routing, room navigation and reservations, WebSocket/bootstrap races and reconnection, model metadata, safe hook setup, optional MCP authentication, project-catalogue compatibility and naming.
 
-## Current observer UI
+## Classic observer UI
 
 Independent **GPT-6.1 Terra** observer checks passed at desktop widths of 1440 and 1920 pixels and mobile width 390 pixels. Checks covered the collapsible organisation/project tree and checkboxes, the top-right Phaser elevator and its `E` shortcut, project navigation with Page Up/Page Down, Seats worker pagination, read-only provider/model/raw reasoning metadata, removal of creation and demo controls, the caret behavior, and the empty/offline state. No fake offline workers appeared. Observer screenshots use the `screenshots/observer-*` prefix. The nine reproducible observer browser checks passed. Live development and production previews both connected and opened the elevator without uncaught browser errors.
 

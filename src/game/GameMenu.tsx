@@ -1,3 +1,6 @@
+import { confirmDismiss } from "./dismiss-dialog";
+import { ProjectPattern } from "./ProjectPattern";
+import { pendingUpdates, dismissUpdates } from "./dismiss";
 import React, {
   useEffect,
   useRef,
@@ -26,12 +29,14 @@ const tabs: Array<[Tab, string]> = [
 export function GameMenu({
   game,
   client,
+  tower,
 }: {
-  game: Phaser.Game;
+  game?: Phaser.Game;
+  tower?: {close:()=>void,visit:(id:string, worker?:string)=>void};
   client: OfficeClient;
 }) {
   const live = useSyncExternalStore(client.subscribe, client.getSnapshot),
-    [open, setOpen] = useState(false),
+    [open, setOpen] = useState(!!tower),
     [tab, setTab] = useState<Tab>("offices"),
     [editor, setEditor] = useState<Editor | null>(null),
     [inspectId, setInspectId] = useState<string | null>(null),
@@ -76,14 +81,14 @@ export function GameMenu({
         setOpen(true);
       }
     };
-    game.events.on("room-control", onControl);
+    game?.events.on("room-control", onControl);
     return () => {
-      game.events.off("room-control", onControl);
+      game?.events.off("room-control", onControl);
     };
   }, [game]);
   useEffect(() => {
     for (const key of ["office", "hud"]) {
-      const scene = game.scene.getScene(key);
+      const scene = game?.scene.getScene(key);
       if (scene?.input) {
         scene.input.enabled = !open;
         if (scene.input.keyboard) scene.input.keyboard.enabled = !open;
@@ -97,6 +102,7 @@ export function GameMenu({
     frame.current?.focus();
     void client.loadConfig().catch((e) => setError(e.message));
     const key = (e: KeyboardEvent) => {
+      if (document.querySelector("dialog.clear-notices[open]")) return;
       if (e.code === "Escape") {
         e.preventDefault();
         e.stopPropagation();
@@ -112,10 +118,10 @@ export function GameMenu({
         if (!nodes?.length) return;
         const first = nodes[0],
           last = nodes[nodes.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
+        if (e.shiftKey && (frame.current?.getRootNode() as Document|ShadowRoot)?.activeElement === first) {
           e.preventDefault();
           last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
+        } else if (!e.shiftKey && (frame.current?.getRootNode() as Document|ShadowRoot)?.activeElement === last) {
           e.preventDefault();
           first.focus();
         }
@@ -153,7 +159,12 @@ export function GameMenu({
       .catch((e) => { if (active) setJournalError(e.message); });
     return () => { active = false; };
   }, [open, inspectId, client]);
+  useEffect(()=>{if(!open)tower?.close()},[open,tower]);
   if (!open) return null;
+  async function focusWorker(worker:OfficeWorker){
+    await client.focus(worker);
+    tower?.visit(worker.projectId??"",worker.id);
+  }
   const state = live.state,
     config = live.config,
     groups = config?.groups || [],
@@ -163,6 +174,7 @@ export function GameMenu({
     privacy = !!(
       state?.preferences.privacyMode ?? config?.preferences.privacyMode
     );
+  const pending = pendingUpdates(workers);
   async function run(action: () => Promise<unknown>) {
     setBusy(true);
     setError("");
@@ -309,7 +321,7 @@ export function GameMenu({
       >
         <header className="game-menu-heading">
           <div>
-            <span className="menu-kicker">AGENTS QUARTER · OFFICE BOOK</span>
+            <span className="menu-kicker">{tower ? "AGENTS TOWER" : "AGENTS QUARTER"} · OFFICE BOOK</span>
             <h1 id="menu-title">
               {editor
                 ? `${editor.value.id ? "Edit" : "New"} ${editor.kind}`
@@ -664,7 +676,7 @@ export function GameMenu({
                     privacy={privacy}
                     busy={busy}
                     onEnter={(project) =>
-                      run(() => client.enterProject(project.id))
+                      run(async () => {await client.enterProject(project.id);tower?.visit(project.id)})
                     }
                     onVisibility={changeVisibility}
                   />
@@ -690,6 +702,7 @@ export function GameMenu({
                     Visible projects appear in the office. Hidden projects keep
                     local telemetry. Excluded projects discard new activity.
                   </p>
+                  {!privacy && <ProjectPattern projects={projects} busy={busy} apply={changeVisibility}/>}
                   {projects.length === 0 ? (
                     <div className="menu-empty">
                       <p>
@@ -849,8 +862,7 @@ export function GameMenu({
                           worker={w}
                           project={projectName(w.projectId)}
                           focus={() => {
-                            void client
-                              .focus(w)
+                            void focusWorker(w)
                               .catch((e) => setError(e.message));
                           }}
                           inspect={() => setInspectId(w.id)}
@@ -867,7 +879,11 @@ export function GameMenu({
                   </div>
                   {workers.some(hasUnreadCompletion) && <>
                     <h3>! Unread completions</h3>
-                    <div className="crew-list">{workers.filter(hasUnreadCompletion).map((w) => <WorkerRow key={w.id} worker={w} project={projectName(w.projectId)} focus={() => { void client.focus(w).catch((e) => setError(e.message)); }} inspect={() => setInspectId(w.id)} edit={() => edit({kind:"worker", value:w})} />)}</div>
+                    {pending.length > 0 && <button disabled={busy} onClick={async () => {
+                      if (await confirmDismiss(pending.length))
+                        void run(async () => { setPeople(null); await dismissUpdates(client, pending); });
+                    }}>Dismiss finished subagent updates ({pending.length})</button>}
+                    <div className="crew-list">{workers.filter(hasUnreadCompletion).map((w) => <WorkerRow key={w.id} worker={w} project={projectName(w.projectId)} focus={() => { void focusWorker(w).catch((e) => setError(e.message)); }} inspect={() => setInspectId(w.id)} edit={() => edit({kind:"worker", value:w})} />)}</div>
                   </>}
                   <h3>Local workforce · {workers.length}</h3>
                   <div className="crew-list">
@@ -877,8 +893,7 @@ export function GameMenu({
                           worker={w}
                           project={projectName(w.projectId)}
                           focus={() => {
-                            void client
-                              .focus(w)
+                            void focusWorker(w)
                               .catch((e) => setError(e.message));
                           }}
                           inspect={() => setInspectId(w.id)}
@@ -1051,7 +1066,7 @@ export function GameMenu({
                         <span>
                           <b>Inactive / departure interval</b>
                           <small>
-                            Time before a quiet session is shown as inactive.
+                            Time before a quiet session is shown as inactive. In the tower, main Codex agents stay on break for this long after a turn ends.
                           </small>
                         </span>
                         <select

@@ -41,7 +41,7 @@ await page.route('**/api/**', async route => {
 });
 const actorPresent = () => page.evaluate(id => (window as any).__quarter.scene.getScene('office').actors.has(id), worker.id);
 try {
-  await page.goto('/');
+  await page.goto('/classic.html');
   await page.waitForFunction(() => !!(window as any).__quarter?.scene.getScene('office'));
   await page.evaluate(() => (window as any).__quarter.events.emit('room-control', 'floors'));
   const dialog = page.getByRole('dialog');

@@ -74,9 +74,9 @@ export class OfficeClient {
   private configSequence = 0;
   private backoff = 1000;
   private ready = false;
-  constructor(private game: Phaser.Game) {
-    game.events.on("room-control", this.control);
-    game.events.on("office-ready", this.onReady);
+  constructor(private game?: Phaser.Game) {
+    game?.events.on("room-control", this.control);
+    game?.events.on("office-ready", this.onReady);
     void this.refresh();
     this.connect();
   }
@@ -96,13 +96,13 @@ export class OfficeClient {
   private emit() {
     if (!this.ready) return;
     if (this.snapshot.state)
-      this.game.events.emit("office-state", {
+      this.game?.events.emit("office-state", {
         state: this.snapshot.state,
         scopeId: this.snapshot.scopeId,
         projectId: this.snapshot.selectedProjectId,
         connection: this.snapshot.connected,
       });
-    this.game.events.emit("office-connection", this.snapshot.connected);
+    this.game?.events.emit("office-connection", this.snapshot.connected);
     const state = this.snapshot.state;
     if (state) {
       const tree = buildOrganisationTree(state.groups, state.projects);
@@ -112,7 +112,7 @@ export class OfficeClient {
       const office = tree.find((o) =>
         o.projects.some((p) => p.id === selected?.id),
       );
-      this.game.events.emit("office-navigation", {
+      this.game?.events.emit("office-navigation", {
         offices: tree
           .map((o) => ({
             id: o.id,
@@ -289,7 +289,7 @@ export class OfficeClient {
       localStorage.setItem("quarter-selected-project", id);
     } catch {}
     this.emit();
-    this.game.events.emit("room-control", "menu-close");
+    this.game?.events.emit("room-control", "menu-close");
   }
   async enterOffice(id: string) {
     const state = this.snapshot.state;
@@ -305,8 +305,8 @@ export class OfficeClient {
   async focus(worker: OfficeWorker) {
     if (worker.projectId) await this.enterProject(worker.projectId);
     else this.setScope(worker.groupId);
-    this.game.events.emit("office-focus", worker.id);
-    this.game.events.emit("room-control", "menu-close");
+    this.game?.events.emit("office-focus", worker.id);
+    this.game?.events.emit("room-control", "menu-close");
   }
   clearError() {
     this.publish({ error: null });
@@ -355,7 +355,7 @@ export class OfficeClient {
     clearTimeout(this.retry);
     this.socket?.close();
     this.listeners.clear();
-    this.game.events.off("room-control", this.control);
-    this.game.events.off("office-ready", this.onReady);
+    this.game?.events.off("room-control", this.control);
+    this.game?.events.off("office-ready", this.onReady);
   }
 }

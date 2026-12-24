@@ -1,0 +1,56 @@
+dialog.clear-notices {
+  box-sizing: border-box;
+  width: min(400px, 92vw);
+  padding: 24px;
+  border-radius: 16px;
+  border: 1px solid #617375;
+  box-shadow:
+    0 4px #16282e,
+    0 20px 70px #101c2588;
+  background: #23383d;
+  color: #fff1d9;
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+}
+.clear-notices::backdrop {
+  background: #101e286b;
+  backdrop-filter: blur(4px);
+}
+.clear-notices h2 {
+  font: 600 21px/1.25 system-ui;
+  margin: 0;
+}
+.clear-notices p {
+  color: #eadcc7;
+  margin: 12px 0 24px;
+  overflow-wrap: anywhere;
+}
+.clear-notices div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+}
+.clear-notices button {
+  font: 550 14px system-ui;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #758383;
+  border-radius: 8px;
+  padding: 10px 14px;
+  cursor: pointer;
+}
+.clear-notices button[value="clear"] {
+  background: #ffdaa2;
+  color: #192f34;
+  border-color: #ffdaa2;
+}
+.clear-notices button:hover {
+  border-color: #fff4e0;
+  filter: brightness(1.09);
+}
+.clear-notices button:focus-visible {
+  outline: 2px solid #f3ce98;
+  outline-offset: 3px;
+}

@@ -295,3 +295,17 @@ test('Git linked worktrees map to the common checkout', async (t) => {
   await writeFile(join(linkedGit, 'commondir'), '../..\n')
   assert.equal(await gitRoot(join(worktree, 'src')), main)
 })
+
+test('plan revisions emit just a tool marker and leave explicit Plan mode alone', async (t) => {
+  const codexHome = await directory(t)
+  const path = await makeRollout(codexHome, ROOT_ID, codexHome)
+  await appendFile(path, record('response_item', {
+    type: 'function_call', name: 'update_plan', arguments: SECRET, call_id: 'plan-123',
+  }))
+  const events = []
+  const { state } = await scanCodexSessions({ codexHome, dataDir: codexHome, onEvent: e => events.push(e) })
+  const revision = events.find(e => e.payload.tool === 'update_plan')
+  assert.equal(revision?.type, 'agent.metadata_updated')
+  assert.equal(revision.payload.planMode, undefined)
+  assert.ok(!JSON.stringify([state, events]).includes(SECRET))
+})

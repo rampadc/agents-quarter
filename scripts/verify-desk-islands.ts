@@ -41,7 +41,7 @@ await page.route('**/api/**', async route => {
 const send = () => socket.send(JSON.stringify({type:'state',state}));
 try {
   mkdirSync('screenshots', {recursive:true});
-  await page.goto('/');
+  await page.goto('/classic.html');
   await page.waitForFunction(() => (window as any).__quarter?.scene.getScene('office')?.roomPopulation === 8);
   await page.waitForTimeout(3000);
   const scene = await page.evaluate(() => {

@@ -216,7 +216,7 @@ export function resolveRoom(state: OfficeState, scopeId: string | null) {
 export function observedConversations(
   before: OfficeState["events"],
   after: OfficeState["events"],
-  visible: ReadonlyMap<string, ScopedWorker>,
+  visible: ReadonlyMap<string, Pick<ScopedWorker,"id"|"parentId">>,
 ) {
   if (!before || !after) return [];
   const previous = new Set(before.map(({ id }) => id));

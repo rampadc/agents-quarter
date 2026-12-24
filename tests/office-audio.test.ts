@@ -194,3 +194,22 @@ test("conversation starts a pitched burst immediately, alternates speakers, and 
   assert.equal(context.oscillators[3].stops.at(-1), undefined);
   audio.dispose();
 });
+
+test("Spatial conversation uses Classic chatter and stops when out of range", async (t) => {
+  const { contexts } = mockBrowserAudio(t);
+  t.mock.method(globalThis, "fetch", () => new Promise(() => {}));
+  const audio = new OfficeAudio("/office-ac.wav", "/city-air.wav");
+  audio.setOutside(false);
+  const enabled = audio.enable();
+  const context = contexts[0];
+  context.finishResume();
+  assert.ok(await enabled);
+  const speaker = { ...createWorkers()[0], pose: "idle" as const, talking: true, pan: -0.72, level: 0.25 };
+  audio.update([speaker], false);
+  assert.equal(context.oscillators[0].type, "sawtooth");
+  assert.equal(context.panners.at(-1)?.pan.value, -0.72);
+  assert.ok(Math.max(...context.gains.at(-1)!.gain.values) <= 0.26);
+  audio.update([], false);
+  assert.equal(context.oscillators[0].stops.at(-1), undefined);
+  audio.dispose();
+});
