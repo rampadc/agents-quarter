@@ -15,3 +15,4 @@ test-results/
 /screenshots/*
 !/screenshots/fixture-four-seat-islands.png
 !/screenshots/fixture-four-seat-island-closeup.png
+!/screenshots/agents-tower.jpg
