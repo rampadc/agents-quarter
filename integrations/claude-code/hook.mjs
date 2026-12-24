@@ -90,7 +90,8 @@ export async function collectHook(input, { dataDir = dataDirPath(), roots = [], 
   const worker = { provider: PROVIDER, sessionId, parentAgentId: child ? session : undefined }
   const context = { ...worker, cwd: real, repositoryRoot: await gitRoot(real) }
   // The folder is checked as it was named and as it really is.
-  const candidates = [{ ...worker, cwd, repositoryRoot: await gitRoot(cwd) }, context]
+  const original = { cwd, repositoryRoot: await gitRoot(cwd) }
+  const candidates = [{ ...worker, ...original }, context]
   const manifest = await readExclusions(dataDir)
   if (!manifest || candidates.some((candidate) => excludedBy(manifest, candidate))) return false
 
@@ -103,6 +104,8 @@ export async function collectHook(input, { dataDir = dataDirPath(), roots = [], 
   const event = observedEvent(PROVIDER, context, type, occurredAt, {
     turnId, correlationId, key, payload: real ? payloadFor(hook, type, input) : {},
   })
+  // Only the private spool needs the alias. A closing note outside the roots stays folderless.
+  if (real && real !== cwd) event.originalPath = original
   return queueEvent(event, candidates, dataDir)
 }
 

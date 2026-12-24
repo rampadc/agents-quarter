@@ -67,7 +67,13 @@ function validSpoolEvent(event, name, provider, types, closing) {
   return event?.version === 1 && event.provider === provider && event.instanceId === INSTANCE_ID
     && event.id + '.json' === name && types.includes(event.type) && Number.isFinite(Date.parse(event.occurredAt))
     && Boolean(identifier(event.sessionId) && event.payload)
-    && (absolutePath(event.payload.cwd) ? true : closing.includes(event.type) && !Object.keys(event.payload).length)
+    && (provider !== 'claude-code' || event.originalPath === undefined || (
+      absolutePath(event.originalPath?.cwd)
+      && (event.originalPath.repositoryRoot === undefined || absolutePath(event.originalPath.repositoryRoot))
+    ))
+    && (absolutePath(event.payload.cwd) || (
+      closing.includes(event.type) && event.originalPath === undefined && !Object.keys(event.payload).length
+    ))
 }
 
 /** Hands queued events to the service, oldest first, and removes each one once it is stored. Only `closing` types may arrive with no folder. */
@@ -89,10 +95,19 @@ export async function drainSpool(provider, types, { dataDir, limit = 128, closin
   queue.sort((a, b) => Date.parse(a.event?.occurredAt ?? 0) - Date.parse(b.event?.occurredAt ?? 0))
   for (const { path, event } of queue.slice(0, Math.max(1, limit))) {
     const candidate = event && resolutionFor(event)
-    if (!event || excludedBy(manifest, candidate) || await isExcluded?.(candidate)) {
+    const original = provider === 'claude-code' && event?.originalPath ? {
+      ...candidate, cwd: event.originalPath.cwd, repositoryRoot: event.originalPath.repositoryRoot,
+    } : undefined
+    if (!event || excludedBy(manifest, candidate) || (original && excludedBy(manifest, original))
+      || await isExcluded?.(candidate) || (original && await isExcluded?.(original))) {
       report.eventsDiscarded++
     } else {
-      await onEvent(event)
+      if (original) {
+        delete event.originalPath
+        await onEvent(event, original)
+      } else {
+        await onEvent(event)
+      }
       report.eventsEmitted++
     }
     await unlink(path).catch((error) => { if (error.code !== 'ENOENT') throw error })

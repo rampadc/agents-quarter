@@ -848,6 +848,7 @@ export class Store {
       metadata,
       adjustments,
       retiredTurnId,
+      retiredTurnIds,
       sessionModel,
       sessionReasoning,
       codexReadReceipt,

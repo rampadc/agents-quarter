@@ -329,6 +329,51 @@ test('a turn whose prompt was missed is still shown, and an old turn cannot retu
   assert.equal((await workers())[0].status, 'completed')
 })
 
+test('a tool on a missed prompt clears the previous turn’s permission request', posix, async (t) => {
+  const { send, workers } = await desk(t)
+  await send('UserPromptSubmit')
+  await send('PermissionRequest', { tool_name: 'Bash' })
+  await send('PreToolUse', { prompt_id: 'prompt-2', tool_name: 'Read', tool_use_id: 'new-call' })
+  const [worker] = await workers()
+  assert.deepEqual([worker.turnId, worker.status, worker.attention], ['prompt-2', 'executing tools', null])
+  await send('Stop', { prompt_id: 'prompt-2' })
+  assert.equal((await workers())[0].completion.current, true)
+})
+
+test('a missed prompt can finish without a tool call', posix, async (t) => {
+  const { send, workers } = await desk(t)
+  await send('UserPromptSubmit')
+  await send('Stop', { last_assistant_message: 'First' })
+  await send('Stop', { prompt_id: 'prompt-2', last_assistant_message: 'Second' })
+  const [worker] = await workers()
+  assert.deepEqual([worker.turnId, worker.status, worker.completion.message, worker.completion.current],
+    ['prompt-2', 'completed', 'Second', true])
+})
+
+test('a late tool from two turns ago cannot reopen its turn', posix, async (t) => {
+  const { send, workers } = await desk(t)
+  await send('UserPromptSubmit')
+  await send('UserPromptSubmit', { prompt_id: 'prompt-2' })
+  await send('UserPromptSubmit', { prompt_id: 'prompt-3' })
+  await workers()
+  await send('PreToolUse', { tool_name: 'Read', tool_use_id: 'late-call' })
+  await send('Stop', { prompt_id: 'prompt-3' })
+  const [worker] = await workers()
+  assert.deepEqual([worker.turnId, worker.status, worker.completion.current], ['prompt-3', 'completed', true])
+  assert.doesNotMatch(JSON.stringify(worker), /prompt-[12]/)
+})
+
+test('an ignored tool result does not retire its prompt before work begins', posix, async (t) => {
+  const { at, workers } = await desk(t)
+  await at('UserPromptSubmit', 10)
+  await workers()
+  await at('PostToolUse', 9, { prompt_id: 'prompt-2', tool_name: 'Read', tool_use_id: 'earlier-call' })
+  assert.equal((await workers())[0].turnId, 'prompt-1')
+  await at('PreToolUse', 11, { prompt_id: 'prompt-2', tool_name: 'Read', tool_use_id: 'next-call' })
+  const [worker] = await workers()
+  assert.deepEqual([worker.turnId, worker.status], ['prompt-2', 'executing tools'])
+})
+
 test('two requests in the same millisecond are both kept', posix, async (t) => {
   const { dataDir, at } = await desk(t)
   await at('PermissionRequest', 0, { tool_name: 'Bash' })
