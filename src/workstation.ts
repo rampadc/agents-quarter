@@ -1,3 +1,4 @@
+import { topFloor } from "./tower/commons";
 import { breakPose } from "./tower/break-pose";
 import { icon } from "./tower/icons";
 import { laptopPose } from "./tower/laptop";
@@ -894,8 +895,11 @@ function pose(frame: number, march?: number, phase?: number, gesture?: number) {
     body.rotation.x -= point * 0.08;
   }
   if (rest) {
-    head.rotation.y = rest.turn * (1 - rest.sip);
-    head.rotation.x = 0.055 - 0.14 * rest.sip;
+    head.rotation.y = rest.turn;
+    head.rotation.x = rest.tilt;
+    body.rotation.x -= rest.lean;
+    if (rest.time === 7 || rest.time === 8)
+      eyes.forEach((e) => (e.scale.y = 0.12));
   }
   person.updateMatrix();
   const device =
@@ -998,8 +1002,16 @@ function pose(frame: number, march?: number, phase?: number, gesture?: number) {
       );
     }
     if (rest && s === 1) {
-      if (!rest.seated) wrist.copy(rest.cup).add(new V(0.068, -0.018, 0.01));
-      else wrist.lerp(new V(0.17, 0.78, -0.23), sit);
+      wrist.lerp(rest.right, rest.seated ? sit : 1);
+    }
+    if (rest?.seated && s < 0) {
+      wrist.lerp(
+        rest.phone.clone().add(new V(-0.08, -0.065, 0.015)),
+        rest.browse,
+      );
+    }
+    if (rest?.reading && s < 0) {
+      wrist.copy(rest.book).add(new V(-0.19, -0.095, 0.08));
     }
     hand.position.copy(wrist);
     hand.rotation.x = -1.25 * (1 - type) * (1 - (s === 1 ? grab : 0));
@@ -1618,7 +1630,7 @@ furnish()
             view = 0;
             shiftX = shiftZ = 0;
             magnify = 1;
-            feed?.open(20 - floor);
+            feed?.open(topFloor - floor);
             document
               .querySelectorAll("nav button")
               .forEach((b, i) => b.classList.toggle("on", !i));

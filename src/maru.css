@@ -386,7 +386,13 @@ body:has(#maru.moving) :is(.service, .empty) {
 .directory.live button::before {
   display: none;
 }
+.directory.live button > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .directory.live button i {
+  flex: 0 0 3ch;
+  white-space: nowrap;
   font-size: 12px;
   font-weight: 600;
   color: #9dc8d8;
@@ -395,6 +401,7 @@ body:has(#maru.moving) :is(.service, .empty) {
   font-size: 16px;
 }
 .directory.live button em {
+  text-wrap: balance;
   color: #c7e1ed;
 }
 @media (max-width: 680px) {
@@ -771,6 +778,19 @@ body.building .agent-laptop header {
   max-height: 60dvh;
   overflow: auto;
   overflow-wrap: anywhere;
+}
+.roster .agent-model {
+  position: static;
+  letter-spacing: normal;
+  flex: 0 0 100%;
+  font: 400 12px/1.4 system-ui;
+  color: inherit;
+  opacity: 0.86;
+}
+.agent-laptop .agent-model {
+  font: 500 14px/1.5 system-ui;
+  color: #405654;
+  margin: 4px 0 8px;
 }
 .agent-laptop h2 {
   margin: 0;

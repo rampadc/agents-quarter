@@ -1,8 +1,15 @@
 import { confirmDismiss } from "../game/dismiss-dialog";
-import { movableRoster, laptopView } from "./inspection";
-import { shared, projectFloors } from "./commons";
+import { movableRoster, laptopView, modelDetails } from "./inspection";
+import {
+  shared,
+  projectFloors,
+  projectIndex,
+  projectLocation,
+  topFloor,
+} from "./commons";
 import { pendingUpdates, dismissUpdates } from "../game/dismiss";
 import { OfficeClient } from "../game/client";
+import { onFloor } from "./shift";
 import { workerNotice } from "../game/simulation";
 import { tenants, type Tenant } from "./feed";
 export function connectTower(
@@ -42,8 +49,9 @@ export function connectTower(
   }
   let common: Tenant | undefined;
   const current = () => common ?? list.find((t) => t.id === openId);
+  const projectAt = (i: number) => list[projectIndex(page, topFloor - i)];
   const at = (i: number) =>
-    i >= projectFloors ? shared[19 - i] : list[page * projectFloors + i];
+    i >= projectFloors ? shared[topFloor - 1 - i] : projectAt(i);
   let saving = false,
     failure = "";
   function showRoster() {
@@ -97,13 +105,20 @@ export function connectTower(
         name;
       const status = document.createElement("small");
       status.title = w.status;
-      status.textContent =
-        w.status === "waiting for human input"
+      status.textContent = w.betweenTurns
+        ? "On break"
+        : w.status === "waiting for human input"
           ? "Needs input"
           : w.status === "waiting for another agent"
             ? "Waiting on agent"
             : w.status;
       b.replaceChildren(identity, status);
+      if (!t.private) {
+        const model = document.createElement("span");
+        model.className = "agent-model";
+        model.textContent = modelDetails(w);
+        b.append(model);
+      }
       b.dataset.worker = w.id;
       b.classList.toggle("chosen", selected === w.id);
       rows.append(b);
@@ -117,7 +132,7 @@ export function connectTower(
             w.sessionTitle ||
             "No task details available.";
         rows.append(info);
-        if (flag !== "completed" && Math.floor(i / 72) === seatPage)
+        if (onFloor(w) && Math.floor(i / 72) === seatPage)
           rows.append(
             button("Walk to agent", () => {
               detail.open = false;
@@ -135,7 +150,7 @@ export function connectTower(
                 if (worker && !floor?.private && selected === w.id)
                   laptop.open(worker, x, y);
               };
-              if (flag === "completed") reveal(innerWidth / 2, innerHeight / 2);
+              if (!onFloor(w)) reveal(innerWidth / 2, innerHeight / 2);
               else walk(i % 72, reveal);
             }),
           );
@@ -231,12 +246,13 @@ export function connectTower(
     locate(id: string) {
       const index = list.findIndex((t) => t.id === id);
       if (index < 0) return;
-      page = Math.floor(index / projectFloors);
+      const location = projectLocation(index);
+      page = location.page;
       const search =
         document.querySelector<HTMLInputElement>(".directory input");
       if (search) search.value = "";
       render();
-      return 20 - (index % projectFloors);
+      return location.floor;
     },
     select(id: string) {
       const index = current()?.workers.findIndex((w) => w.id === id) ?? -1;
@@ -249,13 +265,13 @@ export function connectTower(
       common =
         i >= projectFloors
           ? {
-              ...shared[19 - i],
+              ...shared[topFloor - 1 - i],
               id: "shared-" + i,
               workers: [],
               private: false,
             }
           : undefined;
-      openId = common ? undefined : list[page * projectFloors + i]?.id;
+      openId = common ? undefined : projectAt(i)?.id;
       roster.hidden = !!common;
       document.body.classList.toggle("shared-floor", !!common);
       seatPage = 0;

@@ -1066,7 +1066,7 @@ export function GameMenu({
                         <span>
                           <b>Inactive / departure interval</b>
                           <small>
-                            Time before a quiet session is shown as inactive.
+                            Time before a quiet session is shown as inactive. In the tower, main Codex agents stay on break for this long after a turn ends.
                           </small>
                         </span>
                         <select

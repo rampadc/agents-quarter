@@ -736,6 +736,13 @@ export function buildOffice(
       if (x > 0 && z > 0) {
         plant(x + 0.32, z - 0.33, 1.33);
         plant(x - 0.34, z + 0.26, 1);
+        // Approach the small planter on the west side of the garden cluster.
+        if (grid && projectFloor > 4 && x > 5 && x < 10)
+          grid.breaks.push({
+            kind: "garden",
+            target: new T.Vector3(x - 1.2, 0.012, z + 0.69),
+            angle: -0.85,
+          });
       }
       continue;
     }
@@ -912,6 +919,17 @@ export function buildOffice(
         b(oak, side * 2.522, 0.458, (k - 3) * 0.213, 0.04, 0.648, 0.053);
       b("#c8894b", side * 1.63, 1.111, 0.049, 0.201, 0.169, 0.019);
       b(cream, side * 1.421, 1.086, 0.046, 0.165, 0.198, 0.015);
+    }
+  }
+  if (grid && projectFloor > 4) {
+    // Reading spaces in the library aisle. Preserve clearance for custom layouts.
+    for (const [x, z, angle] of [
+      [-9.44, 7.68, -1.72],
+      [-7.36, 9.44, -2.9],
+    ]) {
+      const target = new T.Vector3(x, 0.012, z);
+      if (grid.free(target))
+        grid.breaks.push({ kind: "library", target, angle });
     }
   }
   // Share one seated pose across occupied stations. The courtyard desk remains live.

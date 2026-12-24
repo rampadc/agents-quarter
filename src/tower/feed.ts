@@ -1,27 +1,58 @@
-import { resting, working } from "./shift";
-import type { OfficeState, OfficeWorker } from "../game/client";
-import { isProjectVisible } from "../game/organisation";
+import type { TowerWorker } from "./shift";
+import type { OfficeState } from "../game/client";
+import { buildOrganisationTree, isProjectVisible } from "../game/organisation";
 import { shouldExitOffice, workerNotice } from "../game/simulation";
 
 export type Tenant = {
   id: string;
   name: string;
   task: string;
-  workers: OfficeWorker[];
+  workers: TowerWorker[];
   private: boolean;
   lit?: boolean;
 };
-export function tenants(state: OfficeState): Tenant[] {
-  const visible = state.projects.filter(isProjectVisible);
-  const byId = new Map<string, OfficeWorker[]>();
+export function tenants(state: OfficeState, now = Date.now()): Tenant[] {
+  const { soloGroupId, soloProjectId } = state.preferences;
+  const parents = new Map(state.groups.map((g) => [g.id, g.parentId]));
+  function inScope(group: string | null) {
+    if (!soloGroupId) return true;
+    const seen = new Set<string>();
+    while (group && !seen.has(group)) {
+      if (group === soloGroupId) return true;
+      seen.add(group);
+      group = parents.get(group) ?? null;
+    }
+    return false;
+  }
+  const visible = buildOrganisationTree(state.groups, state.projects)
+    .flatMap((office) => office.projects)
+    .filter(
+      (project) =>
+        isProjectVisible(project) &&
+        inScope(project.groupId) &&
+        (!soloProjectId || project.id === soloProjectId),
+    );
+  const byId = new Map<string, TowerWorker[]>();
   for (const w of state.workers) {
-    if (w.hidden || shouldExitOffice(w)) continue;
+    if (w.hidden) continue;
+    // Reading a main thread can mark it departed immediately. Use the turn
+    // timestamp instead, so reading, revisiting or reloading cannot extend a break.
+    const betweenTurns =
+      w.provider === "codex" &&
+      w.type !== "subagent" &&
+      !w.parentId &&
+      (w.status === "completed" ||
+        (w.status === "idle" && w.completion?.current === true)) &&
+      now - Date.parse(w.since) <
+        (state.preferences.departureMinutes ?? 30) * 60_000;
+    if (!betweenTurns && shouldExitOffice(w)) continue;
     const key = w.projectId ?? "";
     if (!byId.has(key)) byId.set(key, []);
-    byId.get(key)!.push(w);
+    byId.get(key)!.push(betweenTurns ? { ...w, betweenTurns } : w);
   }
   const groups = visible.map((p) => ({ id: p.id, name: p.name }));
-  if (byId.has("")) groups.push({ id: "", name: "Inbox" });
+  if (!soloGroupId && !soloProjectId && byId.has(""))
+    groups.push({ id: "", name: "Inbox" });
   return groups.map(({ id, name }, i) => {
     const workers = byId.get(id) ?? [];
     workers.sort(
@@ -47,7 +78,7 @@ export function tenants(state: OfficeState): Tenant[] {
       name: privacy ? "Project " + (i + 1) : name,
       workers,
       private: privacy,
-      lit: workers.some((w) => working(w) && !resting(w)),
+      lit: workers.length > 0,
       task,
     };
   });

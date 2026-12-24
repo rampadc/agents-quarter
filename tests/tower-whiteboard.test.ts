@@ -2,7 +2,8 @@ import { Outings } from "../src/tower/outings";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CurvePath, LineCurve3, Vector3 } from "three";
-import type { OfficeWorker } from "../src/game/client";
+import { tenants } from "../src/tower/feed";
+import type { OfficeState, OfficeWorker } from "../src/game/client";
 import { boardRequests, type ActivityFeed } from "../src/tower/whiteboard";
 import { Shifts } from "../src/tower/shift";
 import { FloorGrid } from "../src/tower/visitors";
@@ -129,4 +130,81 @@ test("Waiting agents share the break areas and reclaim their own desks", () => {
     assert.equal(a.step, a.end);
     assert.ok(!outings.pose(a));
   }
+});
+
+test("Main Codex threads keep their desk across read receipts and leave only after the break expires", () => {
+  const minute = 60_000;
+  const main = {
+    ...worker("main"),
+    type: "contractor",
+    provider: "codex",
+    projectId: "p",
+    since: new Date(now).toISOString(),
+  } as OfficeWorker;
+  const state = {
+    projects: [{ id: "p", name: "Studio", visibility: "visible" }],
+    groups: [],
+    workers: [main],
+    preferences: { privacyMode: false },
+  } as unknown as OfficeState;
+  const shifts = new Shifts(() => 30, 1);
+  const grid = new FloorGrid();
+  grid.breaks.push({
+    kind: "sofa",
+    target: new Vector3(4, 0, -3),
+    seat: new Vector3(4, 0.148, -3.7),
+    angle: Math.PI,
+  });
+  const path = new CurvePath<Vector3>();
+  path.add(new LineCurve3(new Vector3(4, 0, 5), new Vector3(4, 0, 0)));
+  const outings = new Outings(grid, [path]);
+  function sync(minutes: number, initial = false) {
+    const time = now + minutes * minute;
+    const floor = tenants(state, time)[0];
+    shifts.sync(floor.workers, initial);
+    outings.sync(shifts.actors, initial, time);
+    for (let i = 0; i < 600; i++)
+      shifts.tick(undefined, (a) => outings.advance(a, () => true));
+    return floor;
+  }
+  sync(0, true);
+  const actor = shifts.actors.get("main")!;
+  main.status = "completed";
+  main.completion = { id: "first", current: true, unread: true, message: null };
+  assert.equal(sync(1).lit, true);
+  assert.equal(outings.pose(actor)?.rest, "sofa");
+  main.completion.unread = false;
+  main.departed = true;
+  assert.equal(sync(29).lit, true);
+  assert.equal(shifts.actors.get("main"), actor);
+  assert.equal(outings.pose(actor)?.sit, 13);
+  main.status = "implementing";
+  main.turnId = "two";
+  main.departed = false;
+  main.completion.current = false;
+  assert.equal(sync(29).lit, true);
+  assert.equal(shifts.actors.get("main"), actor);
+  assert.equal(actor.step, actor.end);
+  assert.ok(!outings.pose(actor));
+  main.status = "completed";
+  main.since = new Date(now + 30 * minute).toISOString();
+  main.completion = {
+    id: "second",
+    current: true,
+    unread: true,
+    message: null,
+  };
+  sync(59, true);
+  assert.equal(outings.pose(shifts.actors.get("main")!)?.rest, "sofa");
+  const expired = sync(60);
+  assert.equal(shifts.actors.size, 0);
+  assert.equal(expired.lit, true);
+  assert.equal(expired.workers[0].completion?.unread, true);
+  main.completion.unread = false;
+  assert.equal(sync(61).lit, false);
+  state.preferences.departureMinutes = 5;
+  assert.equal(sync(34, true).workers.length, 1);
+  assert.equal(sync(35).workers.length, 0);
+  main.type = "subagent";
+  assert.equal(sync(31).workers.length, 0);
 });

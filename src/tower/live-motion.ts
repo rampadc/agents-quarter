@@ -1,4 +1,5 @@
-import { breakPose, teaFrame, sofaFrame } from "./break-pose";
+import { drawBreakProps } from "./break-props";
+import { breakPose, breakFrame, teaFrame, sofaFrame } from "./break-pose";
 import { Outings } from "./outings";
 import { type ActivityFeed } from "./whiteboard";
 import { chairPose, laptopPose, type LaptopPose } from "./laptop";
@@ -10,8 +11,13 @@ import * as T from "three";
 import { entrance } from "./activity";
 import { approaches, ground } from "./plan";
 import { route } from "./navigation";
-import { Shifts, chairFrames, resting, type Shift } from "./shift";
-import type { OfficeWorker } from "../game/client";
+import {
+  Shifts,
+  chairFrames,
+  resting,
+  type Shift,
+  type TowerWorker,
+} from "./shift";
 import { workerNotice } from "../game/simulation";
 
 const V = T.Vector3,
@@ -61,7 +67,7 @@ export function animateOffice(
   );
   const positions: T.Vector3[] = [];
   const heads = new Map<string, T.Vector3>();
-  let roster: OfficeWorker[] = [],
+  let roster: TowerWorker[] = [],
     clock = 0;
   const sounds: AudibleWorker[] = [];
   function batch(geometry: T.BufferGeometry, extra = 0) {
@@ -136,6 +142,9 @@ export function animateOffice(
   const cups = batch(new T.CylinderGeometry(0.074, 0.055, 0.135, 12));
   cups.geometry.userData.liveCup = true;
   cups.layers.set(1);
+  const props = batch(new T.BoxGeometry(), desks.length * 12);
+  props.layers.set(1);
+  props.geometry.userData.breakProps = true;
   const porcelain = new T.Color("#fff0ce");
   const laptop = batch(new T.BoxGeometry());
   laptop.geometry.userData.liveLaptop = true;
@@ -244,6 +253,7 @@ export function animateOffice(
     sounds.length = 0;
     let k = 0;
     cups.count = 0;
+    props.count = 0;
     for (const part of body) part.mesh.count = 0;
     function dress(
       frame: number,
@@ -291,26 +301,21 @@ export function animateOffice(
       if (trip?.atBoard && reason) boardLabels.set(a.worker.id, reason);
       const departing = a.leaving || outings.packing(a);
       const seated = q === chairFrames;
-      const frame =
-        trip?.rest === "tea"
-          ? teaFrame + ((clock + a.seat * 17) % 48)
-          : trip?.rest === "sofa"
-            ? sofaFrame +
-              trip.sit +
-              (trip.sit === 13 ? (clock + a.seat * 17) % 48 : 0)
-            : trip?.atBoard
-              ? 200 + trip.gesture
-              : trip
-                ? -1 - (clock % 8)
-                : q < 0
-                  ? -1 - ((departing ? -a.step : a.step) & 7)
-                  : seated
-                    ? resting(a.worker)
-                      ? 98
-                      : 74 + ((clock + a.seat * 7) % 32)
-                    : departing
-                      ? 180 - chairPose(q)
-                      : chairPose(q);
+      const frame = trip?.rest
+        ? breakFrame(trip.rest, clock, a.seat, trip.sit)
+        : trip?.atBoard
+          ? 200 + trip.gesture
+          : trip
+            ? -1 - (clock % 8)
+            : q < 0
+              ? -1 - ((departing ? -a.step : a.step) & 7)
+              : seated
+                ? resting(a.worker)
+                  ? 98
+                  : 74 + ((clock + a.seat * 7) % 32)
+                : departing
+                  ? 180 - chairPose(q)
+                  : chairPose(q);
       const phase = Math.max(0, q);
       const data = sample(frame, phase);
       const root = trip?.root ?? location(a, a.step);
@@ -322,7 +327,7 @@ export function animateOffice(
           .premultiply(root);
         cups.setMatrixAt(cups.count, scratch);
         cups.setColorAt(cups.count++, porcelain);
-      }
+      } else if (trip?.rest) drawBreakProps(props, root, frame);
       const index = roster.findIndex((w) => w.id === a.worker.id);
       if (index >= 0)
         heads.set(
@@ -366,7 +371,14 @@ export function animateOffice(
         },
       });
       const device = data.device!;
-      base.multiplyMatrices(root, device.base);
+      if (trip?.rest === "library") {
+        // Carry the folded laptop under the left arm so both hands can hold the book.
+        base
+          .makeRotationY(Math.PI / 2)
+          .multiply(device.base)
+          .setPosition(-0.185, 1.07, -0.015)
+          .premultiply(root);
+      } else base.multiplyMatrices(root, device.base);
       const lid = base.clone().multiply(device.lid);
       for (const { mesh, color, local, hinged } of kit) {
         mesh.setMatrixAt(
@@ -377,6 +389,8 @@ export function animateOffice(
       }
       k++;
     }
+    props.instanceMatrix.needsUpdate = true;
+    if (props.instanceColor) props.instanceColor.needsUpdate = true;
     cups.instanceMatrix.needsUpdate = true;
     if (cups.instanceColor) cups.instanceColor.needsUpdate = true;
     zs.forEach((z, i) => placeChair(i, z));
@@ -433,7 +447,7 @@ export function animateOffice(
       changed = false;
       return result;
     },
-    sync(workers: OfficeWorker[], initial: boolean, feed: ActivityFeed = []) {
+    sync(workers: TowerWorker[], initial: boolean, feed: ActivityFeed = []) {
       events = feed;
       if (
         !initial &&
@@ -449,6 +463,7 @@ export function animateOffice(
             w.parentId === prev.parentId &&
             w.turnId === prev.turnId &&
             w.departed === prev.departed &&
+            w.betweenTurns === prev.betweenTurns &&
             workerNotice(w) === workerNotice(prev) &&
             w.completion?.current === prev.completion?.current &&
             !!w.completion === !!prev.completion

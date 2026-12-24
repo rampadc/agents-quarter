@@ -9,6 +9,10 @@ const waiting = new Set([
   "waiting for another agent",
   "blocked",
 ]);
+function takingBreak(a: Shift) {
+  return a.worker.betweenTurns || waiting.has(a.worker.status);
+}
+const activities = ["tea", "sofa", "library", "garden"] as const;
 const sitFrames = 13;
 
 // Walking positions use the floor grid. Raise feet over the tea platform step.
@@ -96,8 +100,7 @@ export class Outings {
       }
       const wasReturning = t.returning;
       t.returning ||=
-        a.leaving ||
-        (t.spot ? !waiting.has(a.worker.status) : !wanted.has(a.worker.id));
+        a.leaving || (t.spot ? !takingBreak(a) : !wanted.has(a.worker.id));
       if (
         t.spot &&
         !wasReturning &&
@@ -128,8 +131,12 @@ export class Outings {
         if (trip) {
           reserve(a, trip);
         }
-      } else if (waiting.has(a.worker.status)) {
-        const preferred = a.seat % 2 ? "sofa" : "tea";
+      } else if (takingBreak(a)) {
+        // A new turn can lead to a different activity without changing a
+        // reserved destination on every snapshot.
+        const turn = a.worker.turnId ?? "";
+        const offset = turn.split("").reduce((n, c) => n + c.charCodeAt(0), 0);
+        const preferred = activities[(a.seat + offset) % activities.length];
         const available = this.grid.breaks
           .map((spot, i) => ({ spot, slot: boardSpots.length + i }))
           .filter(

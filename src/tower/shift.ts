@@ -1,8 +1,10 @@
 import type { OfficeWorker } from "../game/client";
 import { wasWorkFinished, workerNotice } from "../game/simulation";
 
+// A tower visit may outlast the Codex turn, independently of its read receipt.
+export type TowerWorker = OfficeWorker & { betweenTurns?: boolean };
 export type Shift = {
-  worker: OfficeWorker;
+  worker: TowerWorker;
   seat: number;
   step: number;
   end: number;
@@ -12,7 +14,11 @@ export const chairFrames = 106;
 export function working(w: OfficeWorker) {
   return !wasWorkFinished(w) && workerNotice(w) !== "completed";
 }
-export function resting(w: OfficeWorker) {
+export function onFloor(w: TowerWorker) {
+  return w.betweenTurns || working(w);
+}
+export function resting(w: TowerWorker) {
+  if (w.betweenTurns) return true;
   return /waiting|blocked|idle|inactive|disconnected|failed|interrupted|unknown/.test(
     w.status,
   );
@@ -22,13 +28,13 @@ export function resting(w: OfficeWorker) {
 // job that finishes before the agent reaches the chair.
 export class Shifts {
   actors = new Map<string, Shift>();
-  private roster: OfficeWorker[] = [];
+  private roster: TowerWorker[] = [];
   constructor(
     private walkFrames: (seat: number) => number,
     private capacity: number,
   ) {}
-  sync(workers: OfficeWorker[], initial = false) {
-    this.roster = workers.filter(working);
+  sync(workers: TowerWorker[], initial = false) {
+    this.roster = workers.filter(onFloor);
     if (initial) this.actors.clear();
     for (const actor of this.actors.values()) {
       const w = this.roster.find((w) => w.id === actor.worker.id);

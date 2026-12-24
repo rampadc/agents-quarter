@@ -20,6 +20,8 @@ const state = {
   workers: Array.from({ length: 7 }, (_, i) => ({
     name: "Agent " + (i + 1),
     provider: "codex",
+    model: i === 1 ? null : "test-model",
+    reasoning: i === 1 ? null : "high",
     status:
       i === 2 ? "waiting for human input" : i === 4 ? "planning" : "testing",
     id: "worker" + i,
@@ -123,8 +125,17 @@ try {
   await lighting.selectOption("Night");
   if (process.env.TOWER_CAPTURE)
     await p.screenshot({ path: "test-results/tower/nighttower.jpg" });
+  const floorOf = (project) =>
+    p
+      .locator(".directory button", { hasText: project })
+      .locator("i")
+      .innerText();
+  assert.equal(await floorOf("Han River"), "05F");
+  assert.equal(await floorOf("Jongno"), "06F");
+  assert.equal(await floorOf("Studio 12"), "20F");
   await p.getByLabel("Next projects").click();
   await p.locator(".directory button", { hasText: "Studio 17" }).waitFor();
+  assert.equal(await floorOf("Studio 13"), "05F");
   await p.getByLabel("Previous projects").click();
   await p.getByLabel("Find a project").fill("Jong");
   assert.equal(await p.locator(".directory button:visible").count(), 1);
@@ -185,7 +196,8 @@ try {
   await click("Find us");
   await click("Hide assistant");
   await p.getByText("Find me", { exact: true }).waitFor();
-  if (process.env.TOWER_CAPTURE) await p.screenshot({ path: "test-results/tower/solo.jpg" });
+  if (process.env.TOWER_CAPTURE)
+    await p.screenshot({ path: "test-results/tower/solo.jpg" });
   await click("Show assistant");
   if (process.env.TOWER_CAPTURE)
     await p.screenshot({ path: "test-results/tower/visitors.jpg" });
@@ -196,6 +208,31 @@ try {
   await click("Show HUD");
 
   await p.locator(".roster summary").click();
+  const metadata = p.locator(".roster .agent-model");
+  assert.equal(
+    await metadata.nth(0).textContent(),
+    "test-model · Reasoning: high",
+  );
+  assert.equal(
+    await metadata.nth(1).textContent(),
+    "Model not reported · Reasoning: not reported",
+  );
+  assert.ok(
+    await metadata.evaluateAll((rows) =>
+      rows.every((row) => {
+        const bounds = row.getBoundingClientRect();
+        const parent = row.parentElement.getBoundingClientRect();
+        return (
+          bounds.top >=
+            row.parentElement.querySelector("strong").getBoundingClientRect()
+              .bottom &&
+          bounds.bottom <= parent.bottom &&
+          bounds.left >= parent.left &&
+          bounds.right <= parent.right
+        );
+      }),
+    ),
+  );
   await p.locator(".roster button").first().click();
   await p.getByText("Testing the floor transition").waitFor();
   if (process.env.TOWER_CAPTURE)
@@ -226,6 +263,14 @@ try {
           panel.querySelector("h2").getBoundingClientRect().top,
       ),
   );
+  const journal = p.locator(".agent-laptop .agent-model");
+  assert.equal(
+    await journal.textContent(),
+    "Agent · test-model · Reasoning: high",
+  );
+  state.workers[0].reasoning = "medium";
+  publish();
+  await journal.filter({ hasText: "Reasoning: medium" }).waitFor();
   await click("Close");
   state.workers.push({
     ...state.workers[0],
@@ -237,16 +282,20 @@ try {
   await p.locator('[data-worker="new"]').waitFor();
   for (const [i, w] of state.workers.slice(0, 3).entries()) {
     w.status = "completed";
+    w.since = new Date().toISOString();
     if (i) w.type = "subagent";
     w.completion = { id: "result" + i, unread: true, current: true };
   }
   publish();
+  await p.locator('[data-worker="worker0"]').getByText("On break").waitFor();
+  assert.equal(await p.getByText("On break", { exact: true }).count(), 1);
   const bulk = p.getByRole("button", {
     name: "Dismiss finished subagent updates (2)",
   });
   await bulk.click();
   await p.getByRole("dialog", { name: "Clear 2 notifications?" }).waitFor();
-  if (process.env.TOWER_CAPTURE) await p.screenshot({ path: "test-results/tower/clear.jpg" });
+  if (process.env.TOWER_CAPTURE)
+    await p.screenshot({ path: "test-results/tower/clear.jpg" });
   await p.keyboard.press("Escape");
   assert.deepEqual(reads, []);
   await bulk.click();

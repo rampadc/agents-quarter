@@ -13,7 +13,7 @@ const point = (i: number) =>
     (Math.floor(i / size) - center) * unit,
   );
 export type BreakSpot = {
-  kind: "tea" | "sofa";
+  kind: "tea" | "sofa" | "library" | "garden";
   target: V;
   angle: number;
   seat?: V;

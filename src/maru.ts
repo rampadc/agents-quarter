@@ -1,3 +1,4 @@
+import { topFloor } from "./tower/commons";
 import * as T from "three";
 import { projects } from "./tower/building";
 import "./maru.css";
@@ -602,9 +603,9 @@ export function maru(
     busy = false,
     action = 0;
   const listings = tenants
-    ? Array.from({ length: 20 }, (_, i) => ({
+    ? Array.from({ length: topFloor }, (_, i) => ({
         ...projects[i % 3],
-        floor: 20 - i,
+        floor: topFloor - i,
       }))
     : projects;
   const directory = root.querySelector<HTMLElement>(".directory")!;
@@ -671,7 +672,7 @@ export function maru(
   function syncLights() {
     let changed = false;
     for (const [floor, mesh] of lights) {
-      const lit = tenants?.(20 - floor)?.lit === true;
+      const lit = tenants?.(topFloor - floor)?.lit === true;
       if (mesh.visible !== lit) {
         mesh.visible = lit;
         changed = true;

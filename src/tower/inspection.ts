@@ -1,6 +1,14 @@
 import type { OfficeClient, OfficeWorker } from "../game/client";
 import type { EventRecord } from "../../server/domain";
 
+export function modelDetails(
+  worker: Pick<OfficeWorker, "model" | "reasoning">,
+) {
+  const model = worker.model?.trim() || "Model not reported";
+  const effort = worker.reasoning?.trim() || "not reported";
+  return model + " · Reasoning: " + effort;
+}
+
 export function movableRoster(panel: HTMLElement, handle: HTMLElement) {
   const key = "tower.roster.position";
   let position: number[] | undefined;
@@ -91,7 +99,7 @@ export function laptopView(client: OfficeClient) {
   screen.className = "agent-laptop";
   screen.setAttribute("aria-label", "Agent laptop");
   screen.innerHTML =
-    "<header><span>Work journal</span><button>Close</button></header><section><h2></h2><strong></strong><p></p><h3>Activity</h3><ol></ol></section>";
+    "<header><span>Work journal</span><button>Close</button></header><section><h2></h2><div class='agent-model'></div><strong></strong><p></p><h3>Activity</h3><ol></ol></section>";
   document.body.append(screen);
   screen.querySelector("button")!.onclick = () => screen.close();
   const log = screen.querySelector("ol")!;
@@ -109,6 +117,10 @@ export function laptopView(client: OfficeClient) {
       return;
     }
     screen.querySelector("h2")!.textContent = worker.name;
+    screen.querySelector(".agent-model")!.textContent =
+      (worker.type === "subagent" ? "Subagent" : "Agent") +
+      " · " +
+      modelDetails(worker);
     screen.querySelector("strong")!.textContent = worker.status.replaceAll(
       "_",
       " ",

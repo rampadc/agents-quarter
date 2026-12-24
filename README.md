@@ -25,10 +25,10 @@ For a production build, run `npm run build` and `npm start`, then open [port 431
 
 | What you see | What it means |
 | --- | --- |
-| Lit windows | A project has active agents. Floors 5–20 host projects, with 16 per directory page. Floor height carries no rank. |
+| Lit windows | A project has agents on the roster, including breaks and undismissed results. Floors 5–20 host projects, with 16 per directory page. Floor height carries no rank. |
 | Open laptops | Agents are working at assigned desks. New arrivals walk in from the lift and pull up a chair. |
 | Whiteboard | **Plan** marks planning or a recent plan revision. **Sync** marks communication or delegation between agents on the floor. |
-| Tea room and lounge | Agents waiting for work or input can take a break. They keep their desks and return when work resumes. If the break areas are full, they wait at their desks. |
+| Break areas | Agents sip tea, turn pages in the library, water plants in the garden or scroll through their phones on the sofa. Main Codex agents also take a break after each turn. They keep their desks and return when work resumes. After 30 minutes they leave the floor. Adjust this in Settings under **Inactive / departure interval**. Finished subagents leave immediately. If the break areas are full, they wait at their desks. |
 | Speech bubbles | **?** means a question, **!** flags an item that needs attention, and **…** indicates communication. |
 
 Click an agent or their bubble to walk over with your assistant. Choose **Inspect agent** to see recorded activity on their laptop. The roster keeps unread results after agents leave. **Dismiss finished subagent updates** clears those notifications for the current project and leaves running jobs alone.
