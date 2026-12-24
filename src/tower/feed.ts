@@ -38,7 +38,7 @@ export function tenants(state: OfficeState, now = Date.now()): Tenant[] {
     // Reading a main thread can mark it departed immediately. Use the turn
     // timestamp instead, so reading, revisiting or reloading cannot extend a break.
     const betweenTurns =
-      w.provider === "codex" &&
+      (w.provider === "codex" || w.provider === "claude-code") &&
       w.type !== "subagent" &&
       !w.parentId &&
       (w.status === "completed" ||

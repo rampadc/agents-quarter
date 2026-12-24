@@ -1,7 +1,7 @@
 import type { OfficeWorker } from "../game/client";
 import { wasWorkFinished, workerNotice } from "../game/simulation";
 
-// A tower visit may outlast the Codex turn, independently of its read receipt.
+// A tower visit may outlast the conversation turn, independently of its read receipt.
 export type TowerWorker = OfficeWorker & { betweenTurns?: boolean };
 export type Shift = {
   worker: TowerWorker;

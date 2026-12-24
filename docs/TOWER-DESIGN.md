@@ -1,6 +1,6 @@
-# Agents Tower design brief
+# Agents Quarter design brief
 
-Agents Tower is a read-only view of local agent work. A visitor should be able to spot a project that needs attention from the skyline, enter its floor without losing orientation, and identify the agent and the reason. Answers and approvals stay in Codex.
+Agents Quarter is a read-only view of local agent work. A visitor should be able to spot a project that needs attention from the skyline, enter its floor without losing orientation, and identify the agent and the reason. Answers and approvals stay in the original app.
 
 ## Outside · Maru Tower, Seoul
 
@@ -29,7 +29,7 @@ Check the silhouette, entrance and crown, open each terrace and return, resize m
 
 ## Shared floors and office life
 
-The plaza leads to a reception desk and public gallery. The second floor is a coffee hall. The third accommodates client meetings and presentations. The fourth has quieter staff spaces. These are design choices for Agents Tower. [Amorepacific’s Yongsan headquarters](https://stories.amorepacific.com/en/amorepacific-group-opens-its-third-era-in-yongsan/) combines public and cultural spaces below its offices, while [IFC Seoul](https://www.ifcseoul.com/en/IS_02_01.asp) connects several towers with retail and hospitality.
+The plaza leads to a reception desk and public gallery. The second floor is a coffee hall. The third accommodates client meetings and presentations. The fourth has quieter staff spaces. These are design choices for Agents Quarter. [Amorepacific’s Yongsan headquarters](https://stories.amorepacific.com/en/amorepacific-group-opens-its-third-era-in-yongsan/) combines public and cultural spaces below its offices, while [IFC Seoul](https://www.ifcseoul.com/en/IS_02_01.asp) connects several towers with retail and hospitality.
 
 Use soft shoulders, generous trouser hems, fine knit layers and subdued colours. See the silhouettes in [Another Office Women on Musinsa](https://www.musinsa.com/content/1429714090917427005). Keep outfit selection independent of skin tone and gender. Preserve the open aisle from the lift.
 

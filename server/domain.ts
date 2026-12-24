@@ -278,6 +278,7 @@ export type Worker = {
   readCompletionId?: string;
   turnId: string | null;
   retiredTurnId?: string;
+  retiredTurnIds?: string[];
   since: string;
   firstObservedAt: string;
   lastObservedAt: string;

@@ -391,7 +391,7 @@ export function GameMenu({
                     privacy
                       ? "Concealed in privacy mode"
                       : inspected.task || inspected.sessionTitle ||
-                        "Current task title not exposed by Codex",
+                        "Task title unavailable",
                   ],
                   ["Project", projectName(inspected.projectId)],
                   ["Provider", inspected.provider],
@@ -400,7 +400,7 @@ export function GameMenu({
                   [
                     "Worker type",
                     inspected.type === "contractor"
-                      ? "Codex session"
+                      ? inspected.provider === "claude-code" ? "Claude Code session" : inspected.provider === "codex" ? "Codex session" : "Session"
                       : inspected.type === "subagent"
                         ? "Subagent"
                         : "Persistent assistant",
@@ -441,15 +441,15 @@ export function GameMenu({
               )}
               {inspected.attention && <section className="worker-notice attention-notice">
                 <h3>? Awaiting action</h3>
-                <p>{inspected.attention.message || "Codex reports that human action is needed, but has not exposed the request details."}</p>
+                <p>{inspected.attention.message || "This agent needs input. Request details are unavailable."}</p>
                 {inspected.attention.tool && <small>Tool · {inspected.attention.tool}</small>}
-                <p className="menu-note">Respond in the original Codex chat.</p>
+                <p className="menu-note">Respond in the original session.</p>
               </section>}
               {inspected.completion && <section className="worker-notice completion-notice">
                 <h3>{inspected.completion.current === false ? "Previous completed task" : "! Work completed"}</h3>
                 {inspected.completion.current === false && <p className="menu-note">This conversation has continued with newer work. The update below belongs to an earlier task.</p>}
                 {inspected.provider === "codex" && hasUnreadCompletion(inspected) && <p className="menu-note">{inspected.type === "subagent" ? "This subagent has no separate chat to read. Dismiss its update here, or read the completed parent chat." : "Packed up and waiting. This agent leaves after you read the chat in Codex."}</p>}
-                <p>{inspected.completion.message || (inspected.type === "subagent" ? "This subagent has finished." : "This agent has finished. Open the original Codex chat to read the full response.")}</p>
+                <p>{inspected.completion.message || (inspected.type === "subagent" ? "This subagent has finished." : "This agent has finished. Open the original session to read the full response.")}</p>
                 {inspected.type === "subagent" && hasUnreadCompletion(inspected) && <button disabled={busy} onClick={() => run(async () => {
                   await client.mutate(`workers/${encodeURIComponent(inspected.id)}/read`, {id: inspected.completion!.id});
                   setJournal(await client.request(`workers/${encodeURIComponent(inspected.id)}/history`));
@@ -1066,7 +1066,7 @@ export function GameMenu({
                         <span>
                           <b>Inactive / departure interval</b>
                           <small>
-                            Time before a quiet session is shown as inactive. In the tower, main Codex agents stay on break for this long after a turn ends.
+                            Time before a quiet session is shown as inactive. In the tower, main Codex and Claude Code agents stay on break for this long after a turn ends.
                           </small>
                         </span>
                         <select

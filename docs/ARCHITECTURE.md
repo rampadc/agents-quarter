@@ -1,4 +1,4 @@
-# Agents Tower architecture
+# Agents Quarter architecture
 
 One loopback Fastify process owns SQLite and authenticated provider ingestion. Events are validated, deduplicated, routed through early exclusions, and transactionally applied to stable worker snapshots. Stored snapshots recover without unbounded history replay; event retention is bounded. The canonical domain and migrations live in `server/`. Provider adapters are independent of rendering.
 

@@ -1,5 +1,7 @@
 import { type Activity, type Clock, type Event, type Worker, isCodexThreadMetadata, stableId, workerId } from './domain';
 
+const products: Record<string, string | undefined> = { codex: 'Codex', 'claude-code': 'Claude Code' };
+const maxRetiredTurns = 128;
 const priority: Partial<Record<Event['type'], number>> = {
   'agent.discovered': -1, 'task.started': 1, 'tool.started': 2, 'tool.completed': 3,
   'approval.requested': 4, 'approval.resolved': 5, 'task.interrupted': 6,
@@ -29,10 +31,13 @@ export function applyEvent(event: Event, previous: Worker | undefined, projectId
     : event.payload.employee ? 'employee' : 'contractor';
   const at = event.occurredAt;
   const clock: Clock = [at, priority[event.type] ?? 0, event.id];
+  const claude = event.provider === 'claude-code';
+  if (previous && claude && event.turnId
+    && (event.turnId === previous.retiredTurnId || previous.retiredTurnIds?.includes(event.turnId))) return previous;
   const worker: Worker = previous ? { ...previous, metadata: { ...previous.metadata } } : {
     id, provider: event.provider, instanceId: event.instanceId, sessionId: event.sessionId,
     externalAgentId: event.agentId ?? event.sessionId,
-    name: event.provider === 'codex' ? (type === 'subagent' ? 'Codex subagent' : 'Codex session')
+    name: products[event.provider] ? products[event.provider] + (type === 'subagent' ? ' subagent' : ' session')
       : (type === 'subagent' ? 'Subagent ' : 'Agent ') + id.slice(0, 4).toUpperCase(),
     type, projectId, parentId: null, status: 'unknown', task: null, turnId: null,
     since: at, firstObservedAt: at, lastObservedAt: at, sourceStatus: null,
@@ -81,7 +86,11 @@ export function applyEvent(event: Event, previous: Worker | undefined, projectId
     worker.planMode = { turnId: event.turnId, enabled: event.payload.planMode };
     worker.metadata.planMode = clock;
   }
-  const staleTurn = Boolean(event.turnId && ((worker.turnId && worker.turnId !== event.turnId)
+  // A missed Claude prompt may first appear as a tool, request or even a final answer.
+  const unseenTurn = claude && Boolean(event.turnId) && event.turnId !== worker.turnId
+    && isLater(clock, worker.current)
+    && (event.type.startsWith('tool.') || event.type.startsWith('task.') || event.type === 'approval.requested');
+  const staleTurn = !unseenTurn && Boolean(event.turnId && ((worker.turnId && worker.turnId !== event.turnId)
     || event.turnId === worker.retiredTurnId));
   if (event.type === 'task.completed' || event.type === 'subagent.completed') {
     const completion = worker.completion;
@@ -89,7 +98,7 @@ export function applyEvent(event: Event, previous: Worker | undefined, projectId
       worker.completion = { id: event.id, message: event.payload.message || null, turnId: event.turnId ?? null, clock };
     }
   }
-  const canOpenTurn = event.type === 'task.started' || event.type === 'subagent.started';
+  const canOpenTurn = event.type === 'task.started' || event.type === 'subagent.started' || unseenTurn;
   const toolEvent = event.type === 'tool.started' || event.type === 'tool.completed';
   const resolvesRequest = Boolean(event.correlationId && worker.attention?.requestId === event.correlationId);
   if (!isLater(clock, worker.current)
@@ -98,10 +107,10 @@ export function applyEvent(event: Event, previous: Worker | undefined, projectId
     if (event.turnId && event.turnId === worker.turnId && !worker.task && event.payload.task) worker.task = event.payload.task;
     return worker;
   }
-  if (toolEvent && worker.status === 'waiting for human input' && !resolvesRequest) {
+  if (toolEvent && !unseenTurn && worker.status === 'waiting for human input' && !resolvesRequest) {
     return worker;
   }
-  if (event.type === 'tool.completed' && worker.status !== 'executing tools' && worker.status !== 'unknown' && !resolvesRequest) {
+  if (event.type === 'tool.completed' && !unseenTurn && worker.status !== 'executing tools' && worker.status !== 'unknown' && !resolvesRequest) {
     return worker;
   }
   if (event.type === 'approval.resolved' && worker.attention?.requestId && event.correlationId && !resolvesRequest) return worker;
@@ -109,10 +118,10 @@ export function applyEvent(event: Event, previous: Worker | undefined, projectId
   if (!next) return worker;
   const resumptive = event.type === 'agent.started' || event.type === 'agent.resumed';
   if (resumptive && previous && activeWork.has(previous.status) && !event.payload.status) return worker;
-  if (next !== worker.status || (canOpenTurn && staleTurn)) worker.since = at;
+  if (next !== worker.status || unseenTurn || (canOpenTurn && staleTurn)) worker.since = at;
   worker.status = next;
   worker.current = clock;
-  if (canOpenTurn || activeWork.has(next)) worker.metadata.work = clock;
+  if ((canOpenTurn && event.type !== 'task.completed') || activeWork.has(next)) worker.metadata.work = clock;
   worker.provenance = event.provenance;
   worker.confidence = event.confidence ?? rankedProvenance[event.provenance];
   worker.sourceStatus = event.payload.sourceStatus ?? event.type;
@@ -128,7 +137,12 @@ export function applyEvent(event: Event, previous: Worker | undefined, projectId
     worker.attention = null;
   }
   if (canOpenTurn || resumptive) {
-    if (worker.turnId && worker.turnId !== event.turnId) worker.retiredTurnId = worker.turnId;
+    if (worker.turnId && worker.turnId !== event.turnId) {
+      if (claude && worker.retiredTurnId) {
+        worker.retiredTurnIds = [...(worker.retiredTurnIds ?? []), worker.retiredTurnId].slice(-maxRetiredTurns);
+      }
+      worker.retiredTurnId = worker.turnId;
+    }
     worker.task = event.payload.task ?? null;
     worker.turnId = event.turnId ?? null;
   } else {

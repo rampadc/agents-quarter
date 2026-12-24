@@ -1,6 +1,6 @@
 # Verification record
 
-## Agents Tower
+## Agents Quarter
 
 Use Node 22.12 or later in the Node 22 release line. From a clean checkout, run `npm ci`, `npm test` and `npm run build`. To exercise the built UI with synthetic projects, install Chromium with `npx playwright install chromium` and serve the build with `npx vite preview --host 127.0.0.1 --port 5175 --strictPort`. In a second terminal run
 
@@ -76,3 +76,11 @@ All 64 tests passed. The new geometry reserves four complete 2×2 table footprin
 ## Four agents per island
 
 All 69 automated tests and the production build passed. Geometry tests cover all sixteen seats, opposed anchors, staged routes to and from the entrance, interleaved family discovery, late lead arrival, release/consolidation and pagination. Independent GPT-6.1 Terra review of `scripts/verify-four-seat-islands.ts` passed a 16-agent mocked fixture: four visible workers and monitors per continuous island, four physical selections, family grouping through reorder/reconnect, observed messaging, planning, a dismissed member leaving three seats and table intact, new-task resumption, and adjacent overflow for seven-person families. Lounge furniture was removed to keep foreground chairs visible. Fixtures intercept all API and WebSocket traffic. Screenshots: `screenshots/fixture-four-seat-islands.png` and `screenshots/fixture-four-seat-island-closeup.png`.
+
+## Checks before every commit
+
+`npm run check` runs lint, types, module boundaries, unit tests, the dependency audit, the Tower browser check and Semgrep at the same time. CI runs the same command on `dev`, `main` and every pull request.
+
+- `eslint-suppressions.json` counts lint faults that predate the config. New faults fail. After fixing an old one, run `npx eslint . --prune-suppressions`.
+- `.dependency-cruiser.js` holds the module boundaries. The service never imports the page, the page imports only types from the service, and the rule modules never load Phaser or React.
+- Files stay under 400 lines, apart from the older ones listed in the suppressions.
