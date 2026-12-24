@@ -653,6 +653,15 @@ body.sky .empty {
 .signals button {
   pointer-events: auto;
 }
+.signals .break-reaction {
+  position: absolute;
+  width: 43px;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 2px #68362955);
+}
+.break-reaction svg {
+  display: block;
+}
 .signals button::after,
 .visitor-marker::after {
   content: "";

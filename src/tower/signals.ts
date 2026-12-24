@@ -1,3 +1,4 @@
+import { drawReaction, type Reaction } from "./reactions";
 import type { OfficeWorker, OfficeState } from "../game/client";
 import { observedConversations } from "../game/world-layout";
 import { workerNotice } from "../game/simulation";
@@ -10,7 +11,7 @@ export function signal(w: OfficeWorker, talking: boolean) {
     flags.push(
       w.status === "blocked" || w.attention?.kind === "approval" ? "!" : "?",
     );
-  else if (notice === "completed" || w.status === "failed") flags.push("!");
+  else if (w.status === "failed") flags.push("!");
   if (talking || w.status === "collaborating" || w.status === "delegating")
     flags.push("…");
   return flags.join(" ");
@@ -28,6 +29,8 @@ export function floorSignals(onPick: (index: number) => void) {
   const until = new Map<string, number>(),
     nodes = new Map<string, HTMLButtonElement>();
   const speakers = new Set<string>();
+  const icons = new Map<string, HTMLSpanElement>();
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let previous: OfficeState["events"] | undefined;
   let workers: OfficeWorker[] = [];
   return {
@@ -52,6 +55,7 @@ export function floorSignals(onPick: (index: number) => void) {
       heads: Map<string, Vector3>,
       pair: import("./visitors").Visitors,
       boardLabels: ReadonlyMap<string, string>,
+      reactions: ReadonlyMap<string, Reaction>,
     ) {
       const target = pair.path.at(-1);
       const place = (element: HTMLElement, v: Vector3, h: number) => {
@@ -74,6 +78,19 @@ export function floorSignals(onPick: (index: number) => void) {
           boardLabels.get(w.id) ??
           signal(w, (until.get(w.id) ?? 0) > performance.now());
         if (text.includes("…")) speakers.add(w.id);
+        const reaction = reactions.get(w.id);
+        if (!text && reaction && !reduced.matches) {
+          let icon = icons.get(w.id);
+          if (!icon) {
+            icon = document.createElement("span");
+            icon.className = "break-reaction";
+            icon.setAttribute("aria-hidden", "true");
+            layer.append(icon);
+            icons.set(w.id, icon);
+          }
+          place(icon, pos, 0);
+          drawReaction(icon, reaction);
+        }
         if (!text) return;
         const p = pos.clone().project(camera);
         if (Math.abs(p.x) > 1 || Math.abs(p.y) > 1) return;
@@ -101,6 +118,16 @@ export function floorSignals(onPick: (index: number) => void) {
         node.style.left = (p.x + 1) * 50 + "%";
         node.style.top = (1 - p.y) * 50 + "%";
       });
+      for (const [id, icon] of icons)
+        if (
+          reduced.matches ||
+          !reactions.has(id) ||
+          !heads.has(id) ||
+          keep.has(id)
+        ) {
+          icon.remove();
+          icons.delete(id);
+        }
       for (const [id, node] of nodes)
         if (!keep.has(id)) {
           node.remove();

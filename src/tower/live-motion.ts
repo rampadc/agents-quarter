@@ -1,5 +1,12 @@
+import type { Reaction } from "./reactions";
 import { drawBreakProps } from "./break-props";
-import { breakPose, breakFrame, teaFrame, sofaFrame } from "./break-pose";
+import {
+  breakPose,
+  breakFrame,
+  teaFrame,
+  sofaFrame,
+  enjoyment,
+} from "./break-pose";
 import { Outings } from "./outings";
 import { type ActivityFeed } from "./whiteboard";
 import { chairPose, laptopPose, type LaptopPose } from "./laptop";
@@ -61,6 +68,7 @@ export function animateOffice(
   let nextReview = 0;
   let events: ActivityFeed = [];
   const boardLabels = new Map<string, string>();
+  const reactions = new Map<string, Reaction>();
   const shifts = new Shifts(
     (i) => Math.ceil(paths[i].getLength() / 0.135),
     desks.length,
@@ -277,6 +285,7 @@ export function animateOffice(
     }
     heads.clear();
     boardLabels.clear();
+    reactions.clear();
     visitors.forEach((look, i) => {
       if (i === 1 && !pair.assistantVisible) return;
       const { moving, pos, angle } = pair.people[i];
@@ -300,6 +309,16 @@ export function animateOffice(
       const reason = outings.reasons.get(a.worker.id);
       if (trip?.atBoard && reason) boardLabels.set(a.worker.id, reason);
       const departing = a.leaving || outings.packing(a);
+      if (
+        trip?.rest &&
+        !a.leaving &&
+        (a.worker.betweenTurns || a.worker.status === "idle") &&
+        (trip.rest !== "sofa" || trip.sit === 13)
+      ) {
+        const progress = enjoyment(trip.rest, clock, a.seat);
+        if (progress !== undefined)
+          reactions.set(a.worker.id, { kind: trip.rest, progress });
+      }
       const seated = q === chairFrames;
       const frame = trip?.rest
         ? breakFrame(trip.rest, clock, a.seat, trip.sit)
@@ -413,6 +432,7 @@ export function animateOffice(
     positions,
     heads,
     boardLabels,
+    reactions,
     pair,
     screenAt(id: string) {
       const actor = shifts.actors.get(id);
