@@ -1,12 +1,12 @@
 # Claude Code
 
-Agents Quarter can show Claude Code sessions beside Codex ones. It is off until you add the hooks yourself. It only observes: it never answers, approves or changes a session.
+Agents Tower can show Claude Code sessions beside Codex ones. It is off until you add the hooks yourself. It only observes: it never answers, approves or changes a session.
 
 **Not yet tried with a live Claude Code session.** Tests use made-up messages in the shape the [hooks reference](https://code.claude.com/docs/en/hooks) described on 2026-12-23.
 
 ## Turn it on
 
-You need macOS or Linux, and Agents Quarter must have run at least once.
+You need macOS or Linux, and Agents Tower must have run at least once.
 
 1. Check the hook works on a made-up session:
 

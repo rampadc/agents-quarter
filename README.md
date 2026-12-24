@@ -1,6 +1,6 @@
 # Agents Tower
 
-Agents Tower is a local 3D viewer for Codex Desktop. Find a project in the tower, see which agents need input, and inspect recent activity. Questions and approvals stay in Codex.
+Agents Tower is a local 3D viewer for Codex Desktop and Claude Code. Find a project in the tower, see which agents need input, and inspect recent activity. Questions and approvals stay in the original app.
 
 ![The tower opens between its rooftop and plaza to show agents working at desks, planning at a whiteboard, sipping tea, reading, checking a phone on the sofa and watering plants](screenshots/agents-tower.jpg)
 
@@ -28,7 +28,7 @@ For a production build, run `npm run build` and `npm start`, then open [port 431
 | Lit windows | A project has agents on the roster, including breaks and undismissed results. Floors 5–20 host projects, with 16 per directory page. Floor height carries no rank. |
 | Open laptops | Agents are working at assigned desks. New arrivals walk in from the lift and pull up a chair. |
 | Whiteboard | **Plan** marks planning or a recent plan revision. **Sync** marks communication or delegation between agents on the floor. |
-| Break areas | Agents sip tea, turn pages in the library, water plants in the garden or scroll through their phones on the sofa. Main Codex agents also take a break after each turn. They keep their desks and return when work resumes. After 30 minutes they leave the floor. Adjust this in Settings under **Inactive / departure interval**. Finished subagents leave immediately. If the break areas are full, they wait at their desks. |
+| Break areas | Agents sip tea, turn pages in the library, water plants in the garden or scroll through their phones on the sofa. Main Codex and Claude Code agents also take a break after each turn. They keep their desks and return when work resumes. After 30 minutes they leave the floor. Adjust this in Settings under **Inactive / departure interval**. Finished subagents leave immediately. If the break areas are full, they wait at their desks. |
 | Speech bubbles | **?** means a question, **!** flags an item that needs attention, and **…** indicates communication. |
 
 Click an agent or their bubble to walk over with your assistant. Choose **Inspect agent** to see recorded activity on their laptop. The roster keeps unread results after agents leave. **Dismiss finished subagent updates** clears those notifications for the current project and leaves running jobs alone.
@@ -43,6 +43,6 @@ Click an agent or their bubble to walk over with your assistant. Choose **Inspec
 
 ## Local data
 
-Import is opt-in and reads local Codex session files. Agents Tower keeps selected events and short question or completion excerpts on your machine. Turn on privacy mode before sharing your screen.
+Codex import is opt-in and reads local session files. [Claude Code setup](docs/integrations-claude-code.md) uses optional hooks for folders you select on macOS or Linux. Agents Tower keeps selected events and short question or completion excerpts on your machine. Turn on privacy mode before sharing your screen.
 
 [Codex setup and optional hooks](docs/integrations-codex.md) · [Claude Code hooks](docs/integrations-claude-code.md) · [Local data and service](docs/backend.md) · [Verification](docs/VERIFICATION.md) · [3D asset credits](public/workstation/CREDITS.md) · [Apache-2.0 license](LICENSE)
