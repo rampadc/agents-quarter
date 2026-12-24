@@ -1220,7 +1220,7 @@ function paint(force = false, animation = false) {
     if (live && motion) {
       cachedFloor ??= floorCache(renderer, scene, portrait);
       cachedFloor(motion.furnitureChanged() || !animation);
-      signals?.draw(portrait, motion.heads, motion.pair, motion.boardLabels);
+      signals?.draw(portrait, motion.heads, motion.pair, motion.boardLabels, motion.reactions);
     } else renderer.render(scene, portrait);
   } else if (view === 5) {
     const t = frame / 12,
@@ -1354,7 +1354,7 @@ function tick(t: number) {
       if (follow) centerOn(player.pos);
       if (changed) paint(false, !follow);
       else
-        signals?.draw(portrait, motion.heads, motion.pair, motion.boardLabels);
+        signals?.draw(portrait, motion.heads, motion.pair, motion.boardLabels, motion.reactions);
       if (!motion.pair.path.length && visitDone) {
         const done = visitDone;
         visitDone = undefined;

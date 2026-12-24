@@ -33,9 +33,27 @@ test("Manual movement cancels a click route and stops short of a wall", () => {
   assert.deepEqual(pair.people[0].pos, pos);
   assert.equal(pair.path.length, 0);
 });
+test("Completed turns leave the overhead marker clear whether read or unread", () => {
+  const worker = { status: "completed" } as OfficeWorker;
+  for (const unread of [true, false]) {
+    const completed = {
+      ...worker,
+      completion: { id: "result", message: null, unread },
+    };
+    assert.equal(signal(completed, false), "");
+    assert.equal(signal(completed, true), "…");
+  }
+});
 test("Communication and action markers can appear together", () => {
   const w = { status: "waiting for human input" } as OfficeWorker;
   assert.equal(signal(w, false), "?");
+  assert.equal(signal(w, true), "? …");
+  const approval = {
+    ...w,
+    attention: { kind: "approval" as const, message: null, tool: null },
+  };
+  assert.equal(signal(approval, false), "!");
+  assert.equal(signal({ ...w, status: "failed" }, false), "!");
   assert.equal(signal({ ...w, status: "blocked" }, true), "! …");
   assert.equal(signal({ ...w, status: "collaborating" }, false), "…");
   assert.equal(signal({ ...w, status: "implementing" }, false), "");

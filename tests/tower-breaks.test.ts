@@ -9,7 +9,7 @@ import {
   MeshStandardMaterial,
   Vector3,
 } from "three";
-import { breakFrame, breakPose } from "../src/tower/break-pose";
+import { breakFrame, breakPose, enjoyment } from "../src/tower/break-pose";
 import { drawBreakProps } from "../src/tower/break-props";
 import { FloorGrid } from "../src/tower/visitors";
 import { Shifts } from "../src/tower/shift";
@@ -98,4 +98,18 @@ test("Agents take different breaks, keep their reserved spots and return on new 
       (a, i) => !outings.pose(a) && a.seat === i && a.step === a.end,
     ),
   );
+});
+
+test("Enjoyment follows a break gesture briefly and is staggered across seats", () => {
+  for (const kind of ["tea", "library", "garden", "sofa"] as const) {
+    const cycle = kind === "tea" ? 192 : 216;
+    const active = Array.from({ length: cycle }, (_, t) => enjoyment(kind, t, 0))
+      .filter((v) => v !== undefined);
+    assert.equal(active.length, 24);
+    assert.equal(active[0], 0);
+    assert.equal(enjoyment(kind, 0, 0), undefined);
+  }
+  assert.equal(enjoyment("library", 46, 0), 0);
+  assert.equal(enjoyment("library", 29, 1), 0);
+  assert.equal(enjoyment("library", 70, 0), undefined);
 });

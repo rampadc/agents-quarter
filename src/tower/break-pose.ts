@@ -5,6 +5,13 @@ import type { BreakSpot } from "./visitors";
 export const teaFrame = 300,
   sofaFrame = 600;
 const starts = { tea: teaFrame, library: 400, garden: 500, sofa: sofaFrame };
+// A small reaction after a sip, page turn, pour or swipe, spaced across seats.
+export function enjoyment(kind: BreakSpot["kind"], clock: number, seat: number) {
+  const start = { tea: 26, library: 46, garden: 44, sofa: 40 }[kind];
+  const cycle = kind === "tea" ? 192 : 216;
+  const elapsed = (clock + seat * 17 + cycle - start) % cycle;
+  return elapsed < 24 ? elapsed / 24 : undefined;
+}
 export function breakFrame(
   kind: BreakSpot["kind"],
   clock: number,
