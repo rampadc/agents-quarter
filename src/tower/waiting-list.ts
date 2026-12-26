@@ -1,4 +1,5 @@
 import type { OfficeClient } from "../game/client";
+import { waitAlerts } from "./alerts";
 import { tenants } from "./feed";
 import { age, waiting } from "./waiting";
 
@@ -14,6 +15,7 @@ export function waitingList(
   const note = document.createElement("p");
   note.textContent = "Disconnected · last snapshot";
   const rows = document.createElement("div");
+  const alerts = waitAlerts((w) => open(w.projectId, w.workerId));
   panel.append(note, rows);
   list.append(summary, panel);
   // Captured before the tower's own Escape, which leaves the floor.
@@ -33,6 +35,7 @@ export function waitingList(
     const { state, connected } = client.getSnapshot();
     const waits = state ? waiting(tenants(state)) : [];
     document.title = waits.length ? `(${waits.length}) ${title}` : title;
+    alerts.update(waits);
     list.hidden = !waits.length;
     if (!waits.length) list.open = false;
     summary.textContent = waits.length + " waiting";
@@ -70,5 +73,5 @@ export function waitingList(
   }
   client.subscribe(render);
   render();
-  return list;
+  return [list, alerts.button];
 }

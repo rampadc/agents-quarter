@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { tenants } from "../src/tower/feed";
-import { age, waiting } from "../src/tower/waiting";
+import { age, newWaits, waiting } from "../src/tower/waiting";
 import type { OfficeState } from "../src/game/client";
 
 const at = (minute: number) =>
@@ -99,4 +99,29 @@ test("The age of a wait reads in whole minutes, hours and days", () => {
   assert.equal(after(60), "1 h");
   assert.equal(after(60 * 24 - 1), "23 h");
   assert.equal(after(60 * 48), "2 d");
+});
+
+test("Each wait is new once, and waits from before the page opened never are", () => {
+  const fresh = newWaits(Date.parse(at(10)));
+  const state = office();
+  state.preferences.soloProjectId = "q";
+  const names = () => fresh(waiting(tenants(state))).map((w) => w.agent);
+  assert.deepEqual(names(), [], "already waiting when the page opened");
+
+  state.preferences.soloProjectId = null;
+  assert.deepEqual(names(), [], "an old wait that a filter was hiding");
+
+  const pip = state.workers[1];
+  pip.status = "waiting for human input";
+  pip.since = at(20);
+  assert.deepEqual(names(), ["Pip"]);
+  assert.deepEqual(names(), [], "the same wait again");
+
+  state.preferences.soloProjectId = "q";
+  names();
+  state.preferences.soloProjectId = null;
+  assert.deepEqual(names(), [], "back in view after a filter");
+
+  pip.since = at(30);
+  assert.deepEqual(names(), ["Pip"], "a later wait by the same agent");
 });
