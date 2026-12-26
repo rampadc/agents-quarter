@@ -14,6 +14,7 @@ import { buildOffice, rooms } from "./office";
 import { maru } from "./maru";
 import { projects } from "./tower/building";
 import { connectTower } from "./tower/live";
+import { waitingList } from "./tower/waiting-list";
 import { animateOffice } from "./tower/live-motion";
 let motion: ReturnType<typeof animateOffice> | undefined;
 const live = document.documentElement.dataset.tower === "live";
@@ -1643,6 +1644,7 @@ furnish()
           },
           feed?.at,
         );
+        document.title = live ? "Agents Quarter" : "Office Tower";
         if (live && feed) {
           pose(0);
           soundUpdate = controls(
@@ -1686,21 +1688,34 @@ furnish()
           const bar = document.querySelector(".tower-tools")!;
           const menu = document.createElement("button");
           menu.append(icon("settings"), "Settings");
-          menu.onclick = async () => {
-            const { openMenu } = await import("./tower/menu");
-            openMenu(feed.client, async (id, worker) => {
+          const goTo = async (id: string, worker?: string) => {
+            // Floors can move during the trip, so check and travel once more.
+            for (
+              let trip = 0;
+              trip < 2 && (tower?.active || feed.current()?.id !== id);
+              trip++
+            ) {
               const floor = feed.locate(id);
               if (!floor) return;
               await tower?.visit(floor);
-              if (worker) feed.select(worker);
-            });
+            }
+            if (worker) feed.select(worker);
+          };
+          menu.onclick = async () => {
+            const { openMenu } = await import("./tower/menu");
+            openMenu(feed.client, goTo);
           };
           const classic = document.createElement("a");
           classic.href = "classic.html";
           classic.textContent = "Classic office";
           bar.append(menu, classic);
+          bar.prepend(
+            waitingList(feed.client, async (id, worker) => {
+              await goTo(id, worker);
+              visit(feed.occupants().findIndex((w) => w.id === worker));
+            }),
+          );
         }
-        document.title = live ? "Agents Quarter" : "Office Tower";
       }
     }
     names.forEach((name, i) => {
