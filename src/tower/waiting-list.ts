@@ -29,6 +29,18 @@ export function waitingList(
     true,
   );
   let shown = "";
+  const ages = new Map<Text, string>();
+  function refreshAges() {
+    for (const [label, since] of ages) label.textContent = age(since);
+  }
+  let timer: number | undefined;
+  list.ontoggle = () => {
+    window.clearInterval(timer);
+    if (list.open) {
+      refreshAges();
+      timer = window.setInterval(refreshAges, 15_000);
+    }
+  };
   function render() {
     const { state, connected } = client.getSnapshot();
     const waits = state ? waiting(tenants(state)) : [];
@@ -37,12 +49,13 @@ export function waitingList(
     if (!waits.length) list.open = false;
     summary.textContent = waits.length + " waiting";
     note.hidden = connected;
-    const next = JSON.stringify(waits.map((w) => [w, age(w.since)]));
+    const next = JSON.stringify(waits);
     if (next === shown) return;
     shown = next;
     const focused = rows.contains(document.activeElement)
       ? (document.activeElement as HTMLElement).dataset.waiting
       : undefined;
+    ages.clear();
     rows.replaceChildren(
       ...waits.map((w) => {
         const row = document.createElement("button");
@@ -52,7 +65,9 @@ export function waitingList(
         const project = document.createElement("small");
         project.textContent = w.project;
         const need = document.createElement("small");
-        need.textContent = w.need + " · " + age(w.since);
+        const elapsed = document.createTextNode(age(w.since));
+        ages.set(elapsed, w.since);
+        need.append(w.need + " · ", elapsed);
         row.append(agent, need, project);
         row.onclick = () => {
           list.open = false;
