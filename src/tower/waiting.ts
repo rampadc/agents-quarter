@@ -45,3 +45,15 @@ export function age(since: string, now = Date.now()) {
   if (minutes < 60 * 24) return Math.floor(minutes / 60) + " h";
   return Math.floor(minutes / (60 * 24)) + " d";
 }
+
+/** Reports each wait once, if it began after the page opened. */
+export function newWaits(opened = Date.now()) {
+  const seen = new Set<string>();
+  return (waits: Wait[]) =>
+    waits.filter((w) => {
+      const key = w.workerId + " " + w.since;
+      if (seen.has(key) || Date.parse(w.since) < opened) return false;
+      seen.add(key);
+      return true;
+    });
+}

@@ -1710,7 +1710,7 @@ furnish()
           classic.textContent = "Classic office";
           bar.append(menu, classic);
           bar.prepend(
-            waitingList(feed.client, async (id, worker) => {
+            ...waitingList(feed.client, async (id, worker) => {
               await goTo(id, worker);
               visit(feed.occupants().findIndex((w) => w.id === worker));
             }),
