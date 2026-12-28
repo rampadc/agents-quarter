@@ -69,6 +69,7 @@ const summary = p.locator(".waiting summary"),
   place = p.locator("header small");
 const titled = (title) => p.waitForFunction((t) => document.title === t, title);
 try {
+  await p.clock.install();
   await p.goto(process.env.AGENTS_URL ?? "http://127.0.0.1:5175/");
   await titled("(3) Agents Quarter");
   assert.equal(await summary.textContent(), "3 waiting");
@@ -159,9 +160,23 @@ try {
   const box = await p.locator(".waiting > div").boundingBox();
   assert(box.x >= 0 && box.x + box.width <= 390 && box.y >= 0, "fits a phone");
 
+  const theo = rows.filter({ hasText: "Theo" });
+  await theo.focus();
+  const minutes = async () =>
+    Number((await theo.innerText()).match(/Blocked · (\d+) min/)[1]);
+  const before = await minutes();
+  // No state messages or reconnect events should be needed to advance ages.
+  await p.clock.fastForward(60_000);
+  assert.equal(await minutes(), before + 1);
   online = false;
   await socket.close();
-  await p.getByText("Disconnected · last snapshot").last().waitFor();
+  const notice = p.locator(".waiting p");
+  await notice.waitFor();
+  assert.equal(await notice.textContent(), "Disconnected · last snapshot");
+  await p.clock.fastForward(60_000);
+  await notice.waitFor();
+  assert.equal(await minutes(), before + 2);
+  assert.equal(await p.evaluate(() => document.activeElement.dataset.waiting), "theo");
   assert.equal(await rows.count(), 3);
   online = true;
 
