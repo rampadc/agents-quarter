@@ -8,6 +8,7 @@ const server = await preview({
 try {
   process.env.AGENTS_URL = server.resolvedUrls.local[0];
   await import("./verify-agents-tower.mjs");
+  await import("./verify-tower-waiting.mjs");
 } finally {
   await server.close();
 }

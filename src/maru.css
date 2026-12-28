@@ -943,3 +943,50 @@ body.sky .tower-tools .locate {
     font-size: 12px;
   }
 }
+.waiting {
+  color: #ffeacd;
+  font: 14px system-ui;
+}
+.waiting summary {
+  cursor: pointer;
+  padding: 8px 11px;
+  border-radius: 9px;
+  background: #ffdaa2;
+  color: #162528;
+  font-weight: 600;
+  list-style: none;
+}
+.waiting summary::-webkit-details-marker {
+  display: none;
+}
+.waiting > div {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 0;
+  width: min(300px, 100%);
+  max-height: min(52vh, 540px);
+  overflow: auto;
+  padding: 5px;
+  background: #23383df7;
+  border: 1px solid #526265;
+  border-radius: 10px;
+  box-shadow: 0 8px 20px #33251c30;
+}
+.waiting p {
+  margin: 6px 10px;
+  font-size: 13px;
+}
+.waiting button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 10px;
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.waiting small {
+  letter-spacing: normal;
+  font-size: 12px;
+  color: inherit;
+  opacity: 0.82;
+}

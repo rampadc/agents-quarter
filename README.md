@@ -52,6 +52,7 @@ Click an agent or their bubble to walk over with your assistant. Choose **Inspec
 
 ### Controls
 
+- **N waiting** appears in the toolbar and the browser tab when agents need input on any visible floor. It lists them newest first. Choose one to go to its desk, then answer in Codex or Claude Code.
 - **WASD** or click to walk. Drag to pan, scroll to zoom, and press **Escape** to return. Room buttons move the camera.
 - **Avatars** changes your character and assistant. **Find us** frames both. Drag the roster header to save its position in this browser.
 - **Auto**, **Day**, and **Night** set the lighting. **Sound off** enables spatial audio. Press **H** to hide or show the HUD.
