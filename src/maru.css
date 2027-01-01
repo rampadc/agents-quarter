@@ -990,3 +990,125 @@ body.sky .tower-tools .locate {
   color: inherit;
   opacity: 0.82;
 }
+
+.tower-extras { display: contents }
+.projects-toggle, .tower-tools :is(.more-tools, .tower-open, .tower-close) { display: none }
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
+  .projects-toggle:has(+ .directory:not([hidden])) {
+    display: block;
+    position: absolute;
+    right: 3vw;
+    top: 88px;
+    min-height: 42px;
+  }
+  .directory.live:not(.expanded) { display: none }
+  .directory.live.expanded {
+    width: min(300px, 90vw);
+    top: 136px;
+    right: 3vw;
+  }
+  .directory.live input { font-size: 16px }
+  .directory.live > div { max-height: min(52dvh, 100dvh - 265px) }
+  #maru .directory.live button { flex-direction: row; min-height: 44px }
+  body.sky:not(.clear-view) .tower-tools :is(.tower-open, .locate),
+  body:not(.sky, .clear-view) .tower-tools .tower-close,
+  body:not(.clear-view) .tower-tools .more-tools { display: inline-flex }
+  body.building > footer button:first-child { display: none }
+  .tower-tools .tower-extras { display: none }
+  .tower-tools.expanded .tower-extras {
+    display: grid;
+    position: absolute;
+    bottom: calc(100% + 10px);
+    right: 0;
+    width: min(270px, 94vw);
+    background: #0d1c2bf7;
+    border: 1px solid #9fb5c355;
+    padding: 8px;
+    border-radius: 14px;
+    box-shadow: 0 8px 24px #08101766;
+    max-height: calc(100dvh - 100px);
+    overflow: auto;
+    gap: 4px;
+  }
+  .tower-tools .tower-extras :is(button, a, select) {
+    min-height: 44px;
+    font-size: 15px;
+    justify-content: flex-start;
+    padding: 10px 12px;
+    gap: 10px;
+    border: 0;
+    border-radius: 8px;
+  }
+  .tower-extras select { width: 100% }
+  .tower-extras a { display: block }
+  .tower-tools.expanded .more-tools { background: #42665a; color: #fff1d9 }
+  body.building .tower-tools {
+    bottom: 8px;
+    right: 8px;
+    max-width: calc(100vw - 16px);
+    gap: 2px;
+  }
+  .tower-tools button, .waiting summary { min-height: 42px; min-width: 40px }
+  .waiting summary { padding: 11px 8px; font-size: 13px }
+  body.building > header nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    width: 100%;
+    gap: 5px;
+  }
+  body.building > header nav button { flex: none; min-height: 40px }
+  body.building > footer button { min-height: 44px }
+  .roster {
+    top: auto !important;
+    left: auto !important;
+    right: 8px !important;
+    bottom: 74px;
+    width: min(360px, 100vw - 16px);
+  }
+  .roster div { max-height: 24dvh }
+  .roster summary, .roster button { min-height: 40px }
+  .roster summary { touch-action: auto; cursor: pointer }
+  .roster summary::after { display: none }
+  .roster button[data-worker] { scroll-margin-top: 4px }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .roster { width: 34vw; bottom: 66px }
+  .roster div { max-height: 36dvh }
+  .projects-toggle:has(+ .directory:not([hidden])) { top: 48px }
+  .directory.live.expanded { top: 92px }
+}
+
+
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
+  body:not(.clear-view) .tower-tools > :is(.hud-toggle, .locate, .sound-toggle, .assistant-toggle, .more-tools, .tower-open, .tower-close, .motion-toggle) {
+    font-size: 0;
+    gap: 0;
+    padding: 0;
+    min-width: 0;
+    width: clamp(30px, calc((100vw - 122px) / 7), 45px);
+    min-height: 44px;
+  }
+  .tower-tools > button svg { width: 20px; height: 20px }
+  .tower-tools .more-tools { order: 2 }
+  .clear-view .tower-tools { opacity: .8 }
+  .tower-tools > [aria-label^="Zoom"] { display: none }
+  .tower-tools .waiting summary { padding-inline: 5px }
+  .tower-tools.expanded { max-height: 70dvh }
+}
+
+@media (max-width: 359px) {
+  .tower-tools .waiting summary { font-size: 0; padding: 11px 4px }
+  .tower-tools .waiting summary::before { content: attr(data-count) " !"; font-size: 13px }
+}
+@media (min-width: 540px) {
+  body:not(.clear-view) .tower-tools > [aria-label^="Zoom"] { display: inline-flex }
+}
+
+.pairing { text-align: center; max-width: min(94vw, 420px); }
+.pairing img { display: block; width: min(100%, 310px, 42dvh); margin: 0 auto 12px; border-radius: 10px; }
+.pairing strong { overflow-wrap: anywhere }
+.pairing button { min-height: 44px; margin: 3px }
+.pairing p { line-height: 1.5; }
+@media (max-width: 760px), (pointer: coarse) {
+  .tower-tools .pair-device:not(.local-pair) { display: none }
+}

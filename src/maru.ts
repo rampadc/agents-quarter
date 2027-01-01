@@ -1,3 +1,4 @@
+import { icon } from "./tower/icons";
 import { topFloor } from "./tower/commons";
 import * as T from "three";
 import { projects } from "./tower/building";
@@ -615,6 +616,19 @@ export function maru(
   none.textContent = "No matching projects";
   if (tenants) {
     directory.classList.add("live");
+    const projectsButton = document.createElement("button");
+    projectsButton.className = "projects-toggle";
+    projectsButton.textContent = "Projects";
+    projectsButton.setAttribute("aria-expanded", "false");
+    projectsButton.onclick = () => {
+      const open = directory.classList.toggle("expanded");
+      projectsButton.setAttribute("aria-expanded", String(open));
+    };
+    directory.before(projectsButton);
+    panel.addEventListener("click", () => {
+      directory.classList.remove("expanded");
+      projectsButton.setAttribute("aria-expanded", "false");
+    });
     search.type = "search";
     search.placeholder = "Find a project";
     search.setAttribute("aria-label", "Find a project");
@@ -778,6 +792,38 @@ export function maru(
     }
     dirty = false;
   }
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  let animateTravel = !reducedMotion.matches;
+  let override = false;
+  const motionButton = document.createElement("button");
+  motionButton.className = "motion-toggle";
+  function showMotion() {
+    motionButton.replaceChildren(icon(animateTravel ? "motion" : "still"));
+    motionButton.title = animateTravel ? "Disable tower animation" : "Enable tower animation";
+    motionButton.setAttribute("aria-label", motionButton.title);
+    motionButton.setAttribute("aria-pressed", String(animateTravel));
+  }
+  try {
+    const saved = localStorage.getItem("tower.animateTravel");
+    if (saved === "true" || saved === "false") {
+      override = true;
+      animateTravel = saved === "true";
+    }
+  } catch { /* Follow the device until the visitor chooses. */ }
+  showMotion();
+  reducedMotion.addEventListener("change", () => {
+    if (!override) {
+      animateTravel = !reducedMotion.matches;
+      showMotion();
+    }
+  });
+  motionButton.onclick = () => {
+    override = true;
+    animateTravel = !animateTravel;
+    showMotion();
+    try { localStorage.setItem("tower.animateTravel", String(animateTravel)); }
+    catch { /* Keep the session preference. */ }
+  };
   async function travel(inward: boolean) {
     // Refresh the skyline behind the cutaway, then restore the office frame
     // that shrinks away in front of it during the return animation.
@@ -810,11 +856,12 @@ export function maru(
       corners.reduce((a, b) => (a.x > b.x ? a : b)),
     ].map((p) => [(1 + p.x) * 50, (1 - p.y) * 50]);
     const line = edge.map(([x, y]) => x + "% " + y + "%").join(",");
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduced = !animateTravel;
     cover.hidden = refreshed;
     if (!inward) setSky(true);
     const options: KeyframeAnimationOptions = {
-      duration: reduced ? 1 : inward ? 1200 : 1000,
+      duration: reduced ? 1 : (inward ? 1200 : 1000) *
+        (matchMedia("(pointer: coarse)").matches ? 1.35 : 1),
       fill: "both",
       direction: inward ? "normal" : "reverse",
       easing: "cubic-bezier(.46,.02,.24,1)",
@@ -978,6 +1025,8 @@ export function maru(
       illuminate(day);
       dirty = true;
     },
+    motionButton,
+    returnHome,
     async visit(floor: number) {
       if (busy) return;
       if (!active) await travel(false);

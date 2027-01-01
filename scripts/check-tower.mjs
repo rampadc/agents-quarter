@@ -9,6 +9,7 @@ try {
   process.env.AGENTS_URL = server.resolvedUrls.local[0];
   await import("./verify-agents-tower.mjs");
   await import("./verify-tower-waiting.mjs");
+  await import("./verify-tower-touch.mjs");
 } finally {
   await server.close();
 }

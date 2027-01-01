@@ -344,6 +344,11 @@ export class OfficeClient {
     socket.onerror = () => socket.close();
     socket.onclose = () => {
       if (this.disposed) return;
+      if (location.protocol === "https:" || document.querySelector('meta[name="tower-lan"]')) {
+        void fetch("/session").then(response => {
+          if (response.status === 401) location.replace("/");
+        }).catch(() => undefined);
+      }
       this.publish({ connected: false });
       this.emit();
       this.retry = setTimeout(() => this.connect(), this.backoff);

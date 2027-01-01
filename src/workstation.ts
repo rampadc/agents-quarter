@@ -1,4 +1,5 @@
-import { topFloor } from "./tower/commons";
+import { compactLayout } from "./tower/inspection";
+import { topFloor, projectFloors } from "./tower/commons";
 import { breakPose } from "./tower/break-pose";
 import { icon } from "./tower/icons";
 import { laptopPose } from "./tower/laptop";
@@ -1119,6 +1120,27 @@ if (live) {
     taps.add(e.code);
   });
 }
+let agentZoom = 1;
+try {
+  const saved = Number(localStorage.getItem("tower.mobile.agentZoom"));
+  if (saved >= 0.65 && saved <= 10) agentZoom = saved;
+} catch { /* Storage is optional. */ }
+function rememberZoom() {
+  if (!live || tower?.active || view !== 6 || !compactLayout()) return;
+  agentZoom = magnify;
+  try {
+    localStorage.setItem("tower.mobile.agentZoom", String(agentZoom));
+  } catch { /* Keep the session preference. */ }
+}
+function zoomScene(factor: number, save = true) {
+  if (tower?.busy) return;
+  if (tower?.active) tower.changeZoom(factor);
+  else {
+    magnify = T.MathUtils.clamp(magnify * factor, 0.65, live ? 10 : 5);
+    if (save) rememberZoom();
+    paint();
+  }
+}
 if (office) {
   document.title = "Courtyard · Late Shift";
   document.querySelector("header small")!.textContent = "ORCHID　 /　 12F";
@@ -1131,22 +1153,46 @@ if (office) {
       (tower?.active && !(e.target instanceof HTMLCanvasElement))
     )
       return;
-    if (tower?.active) {
-      if (live) {
-        e.preventDefault();
-        tower.changeZoom(Math.exp(-e.deltaY * 0.001));
-      }
-      return;
-    }
+    if (tower?.active && !live) return;
     e.preventDefault();
-    magnify = T.MathUtils.clamp(
-      magnify * Math.exp(-e.deltaY * 0.001),
-      0.65,
-      live ? 10 : 5,
-    );
-    paint();
+    zoomScene(Math.exp(-e.deltaY * 0.001));
   };
   let drag: T.Vector3 | undefined;
+  const touches = new Map<number, T.Vector2>();
+  let pinching = false;
+  function span() {
+    const [a, b] = touches.values();
+    return a.distanceTo(b);
+  }
+  // Capture both fingers before the walk and floor selection handlers run.
+  main.addEventListener("pointerdown", (e) => {
+    if (!touches.size) pinching = false;
+    if (!live || e.pointerType !== "touch" || e.target !== renderer.domElement) return;
+    touches.set(e.pointerId, new T.Vector2(e.clientX, e.clientY));
+    if (touches.size > 1) {
+      pinching = true;
+      drag = undefined;
+      e.stopImmediatePropagation();
+    } else pinching = false;
+  }, true);
+  main.addEventListener("pointermove", (e) => {
+    const point = touches.get(e.pointerId);
+    if (!point || touches.size !== 2) return;
+    const before = span();
+    point.set(e.clientX, e.clientY);
+    if (before > 4 && span() > 4) zoomScene(span() / before, false);
+  }, true);
+  function endTouch(e: PointerEvent) {
+    if (touches.delete(e.pointerId) && pinching) {
+      if (!touches.size) rememberZoom();
+      e.stopImmediatePropagation();
+    }
+  }
+  main.addEventListener("pointerup", endTouch, true);
+  main.addEventListener("pointercancel", endTouch, true);
+  main.addEventListener("click", (e) => {
+    if (pinching && e.target === renderer.domElement) e.stopImmediatePropagation();
+  }, true);
   main.onpointerdown = (e) => {
     if (
       tower?.active ||
@@ -1211,8 +1257,9 @@ function paint(force = false, animation = false) {
     portrait.position.copy(at).add(new V(34, view === 6 ? 21 : 34, 34));
     portrait.far = 125;
     portrait.lookAt(at);
-    portrait.top = extent;
-    portrait.bottom = -extent;
+    const offset = live && view === 6 && compactLayout() && h > w ? extent * 0.22 : 0;
+    portrait.top = extent - offset;
+    portrait.bottom = -extent - offset;
     portrait.left = (-extent * w) / h;
     portrait.right = -portrait.left;
     portrait.updateProjectionMatrix();
@@ -1507,6 +1554,10 @@ furnish()
                 visitDone = undefined;
                 const pos = positions[index];
                 if (!pos) return;
+                if (compactLayout()) {
+                  view = 6;
+                  magnify = agentZoom;
+                }
                 centerOn(pos);
                 paint();
               },
@@ -1647,20 +1698,25 @@ furnish()
         document.title = live ? "Agents Quarter" : "Office Tower";
         if (live && feed) {
           pose(0);
+          const openTower = async () => {
+            if (!tower?.active || tower.busy) return;
+            // Revisit the last floor, otherwise prefer an occupied project.
+            let floor = current && feed.at(topFloor - current) ? current : 0;
+            for (let i = projectFloors - 1; !floor && i >= 0; i--) {
+              const tenant = feed.at(i);
+              if (tenant && "lit" in tenant && tenant.lit) floor = topFloor - i;
+            }
+            await tower.visit(floor || (feed.at(projectFloors - 1) ? topFloor - projectFloors + 1 : 1));
+          };
           soundUpdate = controls(
             person,
             visitors,
             () => pose(0),
-            (factor) => {
-              if (tower?.busy) return;
-              if (tower?.active) tower.changeZoom(factor);
-              else {
-                magnify = T.MathUtils.clamp(magnify * factor, 0.65, 10);
-                paint();
-              }
-            },
-            () => {
-              if (!tower || tower.busy || tower.active) return;
+            zoomScene,
+            async () => {
+              if (!tower || tower.busy) return;
+              if (tower.active && compactLayout()) await openTower();
+              if (tower.active) return;
               motion?.redraw();
               view = 6;
               if (motion)
@@ -1686,6 +1742,16 @@ furnish()
             assistant,
           );
           const bar = document.querySelector(".tower-tools")!;
+          bar.prepend(tower.motionButton);
+          for (const inward of [true, false]) {
+            const travel = document.createElement("button");
+            travel.className = inward ? "tower-open" : "tower-close";
+            travel.title = inward ? "Open tower" : "Close tower";
+            travel.setAttribute("aria-label", travel.title);
+            travel.append(icon(inward ? "enter" : "exit"));
+            travel.onclick = () => inward ? openTower() : tower?.returnHome();
+            bar.prepend(travel);
+          }
           const menu = document.createElement("button");
           menu.append(icon("settings"), "Settings");
           const goTo = async (id: string, worker?: string) => {
@@ -1708,7 +1774,7 @@ furnish()
           const classic = document.createElement("a");
           classic.href = "classic.html";
           classic.textContent = "Classic office";
-          bar.append(menu, classic);
+          bar.querySelector(".tower-extras")!.append(menu, classic);
           bar.prepend(
             waitingList(feed.client, async (id, worker) => {
               await goTo(id, worker);
@@ -1736,7 +1802,7 @@ furnish()
             shiftZ = pos.z - rooms[6][2];
           }
         }
-        magnify = 1;
+        magnify = live && i === 6 && compactLayout() ? agentZoom : 1;
         document
           .querySelectorAll("nav button")
           .forEach((el, j) => el.classList.toggle("on", j === i));

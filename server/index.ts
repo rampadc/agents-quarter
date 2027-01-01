@@ -1,3 +1,5 @@
+import { createServer, type IncomingMessage } from "node:http";
+import type { Duplex } from "node:stream";
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import {
   chmodSync,
@@ -6,6 +8,9 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs";
+import { bindTower, lanListeners } from "./tower-listeners";
+import { towerAccess } from "./tower-access";
+import QRCode from "qrcode";
 import { homedir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -89,6 +94,10 @@ const mimeTypes: Record<string, string> = {
 
 export async function createApplication(
   options: {
+    privateAddress?: string;
+    plainLan?: boolean;
+    advertiseLanIp?: boolean;
+    lanAddress?: string;
     dataDirectory?: string;
     port?: number;
     enableMcp?: boolean;
@@ -111,7 +120,54 @@ export async function createApplication(
     ? persistentToken(dataDirectory, "mcp-token")
     : undefined;
   const demo = new Demo();
-  const application = Fastify({ logger: false, bodyLimit: 256 * 1024 });
+  const access = options.privateAddress
+    ? towerAccess(
+        join(dataDirectory, options.plainLan ? "tower-lan" : "tower-https"),
+        options.privateAddress + ":" + port,
+        options.lanAddress,
+        options.plainLan,
+        options.advertiseLanIp,
+      )
+    : undefined;
+  const application = Fastify({
+    logger: false,
+    bodyLimit: 256 * 1024,
+    ...(access?.tls ? { https: access.tls, forceCloseConnections: true } : {}),
+  });
+  // Only requests accepted by the dedicated loopback listener can be trusted.
+  // Never infer desktop access from a Host header, forwarded IP or user agent.
+  const desktopRequests = new WeakSet<IncomingMessage>();
+  const desktop = createServer((request, response) => {
+    desktopRequests.add(request);
+    application.routing(request, response);
+  });
+  function validDesktop(request: IncomingMessage) {
+    const {host,origin,forwarded} = request.headers;
+    const authority = host === "localhost:" + desktopPort || host === "127.0.0.1:" + desktopPort;
+    return request.socket.remoteAddress === "127.0.0.1" && authority &&
+      (!origin || origin === "http://" + host) &&
+      request.headers["sec-fetch-site"] !== "cross-site" && !forwarded &&
+      !Object.keys(request.headers).some(key => key.startsWith("x-forwarded-"));
+  }
+  let desktopPort = port;
+  const lan = lanListeners(port, application.server);
+  let stopDesktop: (() => void) | undefined;
+  async function listenDesktop(listenPort = port) {
+    if (!access || stopDesktop) throw Error("Desktop listener unavailable");
+    await application.ready();
+    desktopPort = listenPort;
+    stopDesktop = await bindTower("127.0.0.1", desktopPort, application.server, desktop);
+    return "http://localhost:" + desktopPort;
+  }
+  async function syncLan(addresses: string[], tls?: {cert:Buffer;key:Buffer}, wildcardIp?: string) {
+    if (!access || !stopDesktop) throw Error("Start the private Tower first");
+    const bound = await lan.sync(addresses);
+    if (tls && "setSecureContext" in application.server) {
+      (application.server as import("node:https").Server).setSecureContext(tls);
+    }
+    access.updateAddress(wildcardIp ?? bound.find(addr => !addr.includes(":")),tls?.cert);
+    return bound;
+  }
   const sockets = new Map<WebSocket, Mode | undefined>();
   const websocket = new WebSocketServer({ noServer: true, maxPayload: 1024 });
   const allowed = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -128,6 +184,10 @@ export async function createApplication(
     origin?: string;
     "sec-fetch-site"?: string;
   }) {
+    if (access)
+      return (
+        access.validHost(headers) && headers["sec-fetch-site"] !== "cross-site"
+      );
     const address = application.server.address();
     const dynamicHost =
       port === 0 &&
@@ -146,14 +206,131 @@ export async function createApplication(
     );
   }
 
+  const loginFiles = access
+    ? {
+        html: readFileSync(new URL("./tower-login.html", import.meta.url)),
+        unlock: readFileSync(new URL("./tower-login.js", import.meta.url)),
+        library: readFileSync(
+          new URL(
+            "../dist/bundle/index.umd.min.js",
+            import.meta.resolve("@simplewebauthn/browser"),
+          ),
+        ),
+      }
+    : undefined;
   application.addHook("onRequest", async (request, reply) => {
-    if (!localRequest(request.headers))
+    const invitation =
+      access &&
+      request.method === "GET" &&
+      request.url === "/signin" &&
+      access.validHost(request.headers);
+    const trusted = desktopRequests.has(request.raw);
+    if (trusted ? !validDesktop(request.raw) : !invitation && !localRequest(request.headers))
       throw new ApiError(403, "Local Agents Quarter access only.");
     reply.header("X-Content-Type-Options", "nosniff");
     reply.header("Referrer-Policy", "no-referrer");
     reply.header("X-Frame-Options", "DENY");
     reply.header("Cache-Control", "no-store");
+    if (trusted) {
+      if (request.url === "/passkey" || request.url.startsWith("/passkey/") ||
+          request.url === "/unlock" || request.url === "/logout")
+        return reply.code(404).send();
+      return;
+    }
+    if (!access || !loginFiles) return;
+    const get = request.method === "GET";
+    if (request.headers.host !== access.passkeyHost && request.url.startsWith("/passkey"))
+      return reply.code(404).send();
+    if (get && (request.url === "/unlock.js" || request.url === "/webauthn.js"))
+      return reply
+        .type("application/javascript")
+        .send(
+          request.url === "/unlock.js" ? loginFiles.unlock : loginFiles.library,
+        );
+    if (
+      request.method === "POST" &&
+      ["/unlock", "/passkey/login/options", "/passkey/login/verify"].includes(
+        request.url,
+      )
+    )
+      return;
+    const signedIn = access.session(request.headers.cookie);
+    if (
+      get &&
+      (invitation ||
+        request.url === "/passkey" ||
+        (!signedIn && request.url === "/"))
+    ) {
+      if (!signedIn && request.url === "/passkey") return reply.redirect("/");
+      reply.header(
+        "Content-Security-Policy",
+        "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+      );
+      return reply.type("text/html").send(loginFiles.html);
+    }
+    if (!signedIn) return reply.code(401).send({ error: "Sign in required" });
+    if (get && (request.url === "/" || request.url === "/classic.html"))
+      reply.header("Set-Cookie", access.renew(request.headers.cookie));
   });
+
+  if (access) {
+    application.addHook("onClose", async () => access.close());
+    application.get("/session", (_request, reply) => reply.code(204).send());
+    application.post("/unlock", (request, reply) => {
+      requireOrigin(request);
+      const value = access.signIn(object(request.body).code);
+      if (!value) return reply.code(401).send({ error: "Invalid invitation" });
+      return reply.header("Set-Cookie", value).code(204).send();
+    });
+    application.post("/invite", async (request) => {
+      requireOrigin(request);
+      const {url, expires, id, fallback} = access.invite();
+      const image = (target:string) => QRCode.toDataURL(target, {width:360});
+      return { plain: !!options.plainLan, image: await image(url), expires, id, target: new URL(url).host,
+        fallback: fallback && {image: await image(fallback),target:new URL(fallback).host} };
+    });
+    application.post("/invite/status", (request) => {
+      requireOrigin(request);
+      const {id, cancel} = z.object({id:z.string().length(43),cancel:z.boolean().optional()}).parse(request.body);
+      return {status:access.ticketStatus(id,cancel)};
+    });
+    for (const kind of ["login", "register"]) {
+      const register = kind === "register";
+      application.post("/passkey/" + kind + "/options", async (request) => {
+        requireOrigin(request);
+        return access.options(register, request.headers.cookie);
+      });
+      application.post(
+        "/passkey/" + kind + "/verify",
+        async (request, reply) => {
+          requireOrigin(request);
+          const { flow, response } = object(request.body);
+          if (typeof flow !== "string") return reply.code(400).send();
+          try {
+            const value = await access.verify(
+              register,
+              flow,
+              response,
+              request.headers.cookie,
+            );
+            if (value) reply.header("Set-Cookie", value);
+            return reply.code(204).send();
+          } catch {
+            return reply
+              .code(401)
+              .send({ error: "Passkey verification failed" });
+          }
+        },
+      );
+    }
+    application.post("/logout", (request, reply) => {
+      requireOrigin(request);
+      return reply
+        .header("Set-Cookie", access.logout(request.headers.cookie))
+        .code(204)
+        .send();
+    });
+  }
 
   application.setErrorHandler((error, request, reply) => {
     if (error instanceof z.ZodError) {
@@ -282,12 +459,14 @@ export async function createApplication(
     }
   }
 
-  application.server.on("upgrade", (request, socket, head) => {
+  function upgrade(request: IncomingMessage, socket: Duplex, head: Buffer) {
+    const trusted = desktopRequests.has(request);
     try {
       const url = new URL(request.url ?? "/", "http://127.0.0.1");
       if (
         url.pathname !== "/ws" ||
-        !localRequest(request.headers) ||
+        (trusted ? !validDesktop(request) : !localRequest(request.headers)) ||
+        (!trusted && access && !access.session(request.headers.cookie)) ||
         !request.headers.origin
       ) {
         socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
@@ -297,6 +476,9 @@ export async function createApplication(
         .optional()
         .parse(url.searchParams.get("mode") ?? undefined);
       websocket.handleUpgrade(request, socket, head, (client) => {
+        const session = trusted ? undefined : access?.session(request.headers.cookie);
+        session?.add(client);
+        client.once("close", () => session?.delete(client));
         sockets.set(client, mode);
         client.on("error", () => client.terminate());
         client.on("close", () => sockets.delete(client));
@@ -305,6 +487,11 @@ export async function createApplication(
     } catch {
       socket.end("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n");
     }
+  }
+  application.server.on("upgrade", upgrade);
+  desktop.on("upgrade", (request,socket,head) => {
+    desktopRequests.add(request);
+    upgrade(request,socket,head);
   });
 
   application.get("/api/state", (request) =>
@@ -609,6 +796,14 @@ export async function createApplication(
       "Content-Security-Policy",
       "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
     );
+    if (options.plainLan && !desktopRequests.has(request.raw) && asset === join(dist,"index.html")) {
+      return reply.type("text/html").send(readFileSync(asset,"utf8")
+        .replace("<head>",'<head><meta name="tower-lan" content="http">'));
+    }
+    if (desktopRequests.has(request.raw) && asset === join(dist,"index.html")) {
+      return reply.type("text/html").send(readFileSync(asset,"utf8")
+        .replace("<head>",'<head><meta name="tower-desktop" content="local">'));
+    }
     return reply
       .type(mimeTypes[extname(asset)] ?? "application/octet-stream")
       .send(createReadStream(asset));
@@ -641,6 +836,8 @@ export async function createApplication(
   application.addHook("preClose", async () => {
     for (const socket of sockets.keys()) socket.terminate();
     websocket.close();
+    stopDesktop?.();
+    lan.close();
   });
   application.addHook("onClose", async () => {
     clearInterval(tick);
@@ -652,7 +849,7 @@ export async function createApplication(
     store.close();
   });
 
-  return { application, store, port };
+  return { application, store, port, listenDesktop, syncLan };
 }
 
 if (
