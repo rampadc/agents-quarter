@@ -78,7 +78,17 @@ export class OfficeAudio {
   private lastSpeaker: string | undefined;
   private murmur: OscillatorNode | undefined;
 
-  enable(): Promise<boolean> {
+  get running() {
+    return this.session?.context.state === "running";
+  }
+
+  resumeIfInterrupted() {
+    const context = this.session?.context;
+    if (context && context.state !== "running" && context.state !== "closed")
+      void context.resume().catch(() => {});
+  }
+
+  enable(mobile = false): Promise<boolean> {
     if (this.disposed || typeof AudioContext === "undefined") return Promise.resolve(false);
     if (this.session) return this.session.ready;
 
@@ -114,13 +124,17 @@ export class OfficeAudio {
           source.loop = true;
           source.connect(bus);
           source.start();
+          return true;
         } catch (error) {
           if (!pending.signal.aborted) console.warn("Could not load ambience", url, error);
+          return false;
         }
       }
+      let activeLoop: Promise<boolean | undefined> | undefined;
       if (this.ambience) {
-        void loop(this.ambience, indoor);
-        if (city && this.exterior) void loop(this.exterior, city);
+        const officeLoop = loop(this.ambience, indoor);
+        const cityLoop = city && this.exterior ? loop(this.exterior, city) : undefined;
+        if (mobile) activeLoop = this.outside && cityLoop ? cityLoop : officeLoop;
       } else {
         const fan = context.createBufferSource();
         fan.buffer = noise;
@@ -145,7 +159,11 @@ export class OfficeAudio {
         if (this.session?.context === audioContext) this.disable();
         return false;
       });
-      const ready = Promise.race([resumed, cancelled]);
+      const started = activeLoop
+        ? Promise.all([resumed, activeLoop]).then(([ok, loaded]) =>
+            ok && !!loaded && audioContext.state === "running")
+        : resumed;
+      const ready = Promise.race([started, cancelled]);
       const board = city ? new RoomCue(context, indoor, pending.signal) : undefined;
       this.session = { context, noise, master, indoor, city, board, pending, ready };
       document.addEventListener("visibilitychange", this.syncAudibility);

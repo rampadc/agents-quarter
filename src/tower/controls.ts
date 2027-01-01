@@ -1,3 +1,4 @@
+import { pairingButton } from "./pair";
 import { icon } from "./icons";
 import { spatialMix } from "./spatial";
 import * as T from "three";
@@ -54,6 +55,18 @@ export function controls(
     '<button aria-label="Zoom out" title="Zoom out (−)">−</button><button aria-label="Zoom in" title="Zoom in (+)">+</button><button>Avatars</button><button class="locate">Find us</button><button>Sound off</button><button class="hud-toggle" title="Toggle HUD (H)">Hide HUD</button>';
   document.body.append(bar);
   const [minus, plus, edit, find, sound, hud] = bar.querySelectorAll("button");
+  const more = document.createElement("button");
+  more.className = "more-tools";
+  more.append(icon("more"), "More");
+  more.title = "More";
+  more.setAttribute("aria-expanded", "false");
+  more.onclick = () => {
+    const open = bar.classList.toggle("expanded");
+    more.setAttribute("aria-expanded", String(open));
+    more.title = open ? "Less" : "More";
+    more.replaceChildren(icon("more"), more.title);
+  };
+  plus.after(more);
   edit.prepend(icon("avatars"));
   sound.prepend(icon("muted"));
   hud.prepend(icon("hud"));
@@ -62,13 +75,19 @@ export function controls(
   find.onclick = showPair;
   const companion = document.createElement("button");
   find.after(companion);
+  companion.className = "assistant-toggle";
+  sound.className = "sound-toggle";
+  sound.title = "Sound off";
   function label() {
     companion.textContent = assistant.visible
       ? "Hide assistant"
       : "Show assistant";
-    companion.prepend(icon(assistant.visible ? "hide" : "show"));
+    companion.prepend(icon(assistant.visible ? "assistant" : "assistantOff"));
+    companion.setAttribute("aria-pressed", String(assistant.visible));
     find.textContent = assistant.visible ? "Find us" : "Find me";
     find.prepend(icon("locate"));
+    find.title = find.textContent;
+    companion.title = companion.textContent;
   }
   companion.onclick = () => {
     assistant.set(!assistant.visible);
@@ -79,9 +98,29 @@ export function controls(
   mode.setAttribute("aria-label", "Time of day");
   mode.title = "Auto follows local time from 7 am to 7 pm";
   for (const label of ["Auto", "Day", "Night"])
-    mode.add(new Option(label, label));
+    mode.add(new Option("Lighting · " + label, label));
   mode.value = localStorage.getItem("tower.time") ?? "Auto";
-  sound.before(mode);
+  const extras = document.createElement("div");
+  extras.className = "tower-extras";
+  extras.id = "tower-extras";
+  more.setAttribute("aria-controls", extras.id);
+  extras.append(edit, mode);
+  bar.append(extras);
+  document.addEventListener("pointerdown", (event) => {
+    if (bar.classList.contains("expanded") && !event.composedPath().includes(extras) &&
+        !event.composedPath().includes(more)) more.click();
+  });
+  extras.addEventListener("click", (event) => {
+    if (bar.classList.contains("expanded") && (event.target as Element).closest("button,a"))
+      more.click();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && bar.classList.contains("expanded")) {
+      event.stopImmediatePropagation();
+      more.click();
+      more.focus();
+    }
+  }, true);
   function applyTime() {
     const hour = new Date().getHours();
     const day =
@@ -101,41 +140,108 @@ export function controls(
   }, 60000);
   const audio = new OfficeAudio("/office-ac.wav", "/city-air.wav");
 
+  const mobile = matchMedia("(pointer: coarse)").matches;
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  let previousType: string | undefined;
   let enabled = false;
-  async function toggle() {
-    enabled = !enabled;
-    if (!enabled) {
-      audio.disable();
-    } else if (!(await audio.enable()) && enabled) {
-      enabled = false;
-      sound.replaceChildren(icon("muted"), "Retry sound");
-      return;
+  let displayed = false;
+  function stopSound() {
+    audio.disable();
+    if (session && previousType !== undefined) {
+      try { session.type = previousType; } catch { /* optional platform API */ }
+      previousType = undefined;
     }
-    sound.textContent = enabled ? "Sound on" : "Sound off";
-    sound.prepend(icon(enabled ? "sound" : "muted"));
-    sound.setAttribute("aria-pressed", String(enabled));
-    localStorage.setItem("tower.audio", String(enabled));
   }
-  sound.onclick = toggle;
-  if (localStorage.getItem("tower.audio") === "true")
-    document.addEventListener(
-      "pointerdown",
-      (e) => {
-        if (!e.composedPath().includes(sound) && !enabled) void toggle();
-      },
-      { once: true },
-    );
+  function showSound(on: boolean) {
+    displayed = on;
+    const label = on ? "Sound on" : "Sound off";
+    sound.title = label;
+    sound.setAttribute("aria-label", label);
+    sound.setAttribute("aria-pressed", String(on));
+    sound.replaceChildren(icon(on ? "sound" : "muted"), label);
+  }
+  showSound(false);
+  sound.onclick = async () => {
+    if (enabled) {
+      const wasPlaying = audio.running;
+      enabled = false;
+      stopSound();
+      showSound(false);
+      if (wasPlaying) return;
+    }
+    // Only a speaker tap can start a new session. Ignore repeat taps while
+    // the browser unlocks playback and decodes the first ambience loop.
+    sound.disabled = true;
+    if (mobile && session) {
+      try {
+        previousType = session.type;
+        session.type = "playback";
+      } catch { /* Web Audio still works without Audio Session support. */ }
+    }
+    let timer = 0;
+    const timeout = new Promise<boolean>(resolve => {
+      timer = window.setTimeout(() => resolve(false), 10000);
+    });
+    try {
+      enabled = await Promise.race([audio.enable(mobile), timeout]) && audio.running;
+    } finally {
+      clearTimeout(timer);
+      if (!enabled) stopSound();
+      showSound(enabled);
+      sound.disabled = false;
+    }
+  };
+  document.addEventListener("click", (event) => {
+    if (enabled && !event.composedPath().includes(sound)) audio.resumeIfInterrupted();
+  }, true);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && enabled) audio.resumeIfInterrupted();
+  });
   window.addEventListener("pagehide", (e) => {
     if (!e.persisted) {
       clearInterval(timer);
+      stopSound();
       audio.dispose();
     }
   });
-  function toggleHUD() {
-    hud.textContent = document.body.classList.toggle("clear-view")
-      ? "Show HUD"
-      : "Hide HUD";
+  function updateHUD(hidden: boolean) {
+    document.body.classList.toggle("clear-view", hidden);
+    hud.textContent = hidden ? "Show HUD" : "Hide HUD";
+    hud.setAttribute("aria-label", hud.textContent);
+    hud.title = hud.textContent + " (H)";
     hud.prepend(icon("hud"));
+  }
+  function toggleHUD() {
+    const hidden = !document.body.classList.contains("clear-view");
+    if (bar.classList.contains("expanded")) more.click();
+    updateHUD(hidden);
+    try { localStorage.setItem("tower.hideHUD", String(hidden)); } catch { /* session only */ }
+  }
+  try { updateHUD(localStorage.getItem("tower.hideHUD") === "true"); }
+  catch { updateHUD(false); }
+  if (document.querySelector('meta[name="tower-desktop"]')) {
+    const pair = pairingButton();
+    pair.classList.add("local-pair");
+    bar.prepend(pair);
+  } else if (location.protocol === "https:" || document.querySelector('meta[name="tower-lan"]')) {
+    const lock = document.createElement("button");
+    lock.textContent = "Sign out";
+    lock.onclick = async () => {
+      try {
+        const response = await fetch("/logout", {method: "POST"});
+        if (response.ok || response.status === 401) {
+          location.replace("/");
+          return;
+        }
+      } catch { /* Show failure without claiming the session ended. */ }
+      lock.textContent = "Retry sign out";
+    };
+    const passkey = document.createElement("a");
+    passkey.href = "/passkey";
+    passkey.textContent = "Add passkey";
+    extras.append(pairingButton());
+    if (location.protocol === "https:" && !/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname)) extras.append(passkey);
+    extras.append(lock);
   }
   hud.onclick = toggleHUD;
   const panel = document.createElement("dialog");
@@ -233,6 +339,7 @@ export function controls(
   ) => {
     audio.setOutside(outside);
     if (!enabled) return;
+    if (displayed !== audio.running) showSound(audio.running);
     audio.update(
       paused ? [] : spatialMix(workers, x, z, extent, halfWidth, speakers),
       document.hidden,

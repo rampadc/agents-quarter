@@ -11,6 +11,14 @@ node scripts/verify-tower-commons.mjs
 
 The scripts intercept the state and WebSocket feeds. Set `TOWER_CAPTURE=1` to save screenshots under `test-results/tower/`. These checks cover the tower and shared floors. See the [visual review guide](design/visual-review.md) for independent review.
 
+## Mobile pairing
+
+After building and installing Playwright Chromium, run `npx tsx scripts/verify-lan.mjs` for HTTP pairing and `npx tsx scripts/verify-private.mjs` for HTTPS and passkeys. Both use temporary storage. The HTTPS check requires OpenSSL and uses a virtual authenticator.
+
+Run `node scripts/check-tower.mjs` for touch navigation alongside the desktop checks. To verify audio against the preview above, set `AGENTS_URL` to the preview URL and run `node scripts/verify-mobile-audio.mjs`.
+
+For a device check, use an isolated instance with synthetic data and follow the [mobile guide](mobile.md). Confirm **Pair device** is absent with `npm start`, appears with `npm start -- --lan` and disappears on restarting without the flag. Keep invitation codes out of captures.
+
 ## Classic office on Windows and Codex Desktop
 
 On 5 December 2026, a clean install and production build passed on Windows with Node.js 22.20.0. The test suite passed 69 tests and skipped one POSIX-only hook spool test. Codex Desktop `0.173.0-alpha.4.1` was detected and read-only import scanned 13 rollouts, accepted 240 events and populated eight Codex workers in a disposable data directory. The current project was present and all eight workers had model metadata.

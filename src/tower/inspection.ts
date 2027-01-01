@@ -11,6 +11,10 @@ export function modelDetails(
   return model + " · Reasoning: " + effort;
 }
 
+export function compactLayout() {
+  return matchMedia("(max-width: 760px), (max-height: 500px) and (pointer: coarse)").matches;
+}
+
 export function movableRoster(panel: HTMLElement, handle: HTMLElement) {
   const key = "tower.roster.position";
   let position: number[] | undefined;
@@ -40,7 +44,7 @@ export function movableRoster(panel: HTMLElement, handle: HTMLElement) {
     moved = false;
   handle.title = "Drag to move · Click to expand or collapse";
   handle.onpointerdown = (e) => {
-    if (e.button || !e.isPrimary) return;
+    if (e.button || !e.isPrimary || compactLayout()) return;
     handle.setPointerCapture(e.pointerId);
     start = [e.clientX, e.clientY, panel.offsetLeft, panel.offsetTop];
     moved = false;

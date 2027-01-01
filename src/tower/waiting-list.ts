@@ -47,6 +47,7 @@ export function waitingList(
     document.title = waits.length ? `(${waits.length}) ${title}` : title;
     list.hidden = !waits.length;
     if (!waits.length) list.open = false;
+    summary.dataset.count = String(waits.length);
     summary.textContent = waits.length + " waiting";
     note.hidden = connected;
     const next = JSON.stringify(waits);

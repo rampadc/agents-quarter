@@ -14,12 +14,19 @@ Use Node.js 22.12 or later in the Node 22 release line.
 
 ```sh
 npm ci
-npm run dev
+npm run build
 ```
 
-Open [Agents Quarter](http://127.0.0.1:5175). Project discovery is opt-in.
+Choose one command each time you start the Tower.
 
-For a production build, run `npm run build` and `npm start`, then open [port 4310](http://127.0.0.1:4310).
+| Command | Access |
+| --- | --- |
+| `npm start` | This computer only |
+| `npm start -- --lan` | This computer and paired phones on trusted Wi-Fi |
+
+Open [Agents Quarter](http://localhost:4310) on your computer. Project discovery is opt-in.
+
+**On your phone** use the same Wi-Fi, choose **Pair device** on the desktop and scan the QR code. LAN traffic is unencrypted. See the [mobile guide](docs/mobile.md) for controls, troubleshooting and secure access.
 
 ### Connect Codex Desktop
 
@@ -57,11 +64,11 @@ Click an agent or their bubble to walk over with your assistant. Choose **Inspec
 - **Avatars** changes your character and assistant. **Find us** frames both. Drag the roster header to save its position in this browser.
 - **Auto**, **Day**, and **Night** set the lighting. **Sound off** enables spatial audio. Press **H** to hide or show the HUD.
 - Use **Lobby & gallery** to visit the shared ground floor. Floors 2–4 house the coffee hall, conference centre and staff lounge.
-- [Classic office](http://127.0.0.1:5175/classic.html) retains the original Phaser view, organisation tree and notification controls.
+- [Classic office](http://localhost:4310/classic.html) retains the original Phaser view, organisation tree and notification controls.
 
 ## Classic Office
 
-The original pixel-art office remains available at [Classic Office](http://127.0.0.1:5175/classic.html). Projects have floors, subagents share desks, and agents in Plan mode head to the whiteboard. See the [Classic Office guide](docs/classic-office.md) for controls and setup.
+The original pixel-art office remains available at [Classic Office](http://localhost:4310/classic.html). Projects have floors, subagents share desks, and agents in Plan mode head to the whiteboard. See the [Classic Office guide](docs/classic-office.md) for controls and setup.
 
 ![Classic Office with sixteen synthetic workers](screenshots/fixture-four-seat-islands.png)
 
