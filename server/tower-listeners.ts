@@ -19,13 +19,14 @@ export async function bindTower(
     throw Error("Invalid Tower listener");
   const sockets = new Set<Socket>();
   const listener = createServer((socket) => {
+    // A peer can reset the raw socket before HTTP or TLS takes ownership.
+    socket.on("error", () => socket.destroy());
     sockets.add(socket);
     socket.once("close", () => sockets.delete(socket));
     if (!desktop) {
       secure.emit("connection", socket);
       return;
     }
-    socket.on("error", () => socket.destroy());
     const expire = () => socket.destroy();
     socket.setTimeout(10000, expire);
     socket.once("readable", () => {
