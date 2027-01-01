@@ -1,6 +1,8 @@
 # Local service and data
 
-Agents Quarter uses one Fastify service with SQLite and WebSockets. It listens on the loopback address. The browser renders a read model from the current worker snapshots, project configuration, and recent eligible events. Renderer and workforce state are independent. See the [local API](../server/API.md).
+Agents Quarter uses one Fastify service with SQLite and WebSockets. It listens on loopback by default. The browser renders a read model from the current worker snapshots, project configuration, and recent eligible events. Renderer and workforce state are independent. See the [local API](../server/API.md).
+
+The desktop stays on loopback. [Mobile access](mobile.md) adds a separate listener that requires authentication for Tower data and WebSocket connections. HTTP LAN access requires `--lan` on each start. HTTPS mode supports passkeys.
 
 ## Database and recovery
 
