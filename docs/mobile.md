@@ -15,7 +15,7 @@ Keep the server running while using your phone. Starting again with `npm start` 
 
 ## Mobile controls
 
-On phones, open **Projects** to choose a floor, or tap **N waiting** to zoom to an agent. Pinch to zoom the Tower or office and drag to pan inside. The browser remembers the mobile desk zoom when storage is available. The building icon opens the last visited floor or an occupied project, and the exit arrow returns to the skyline. Tap the play icon to toggle the opening and closing animation. It follows the device’s Reduce Motion setting until you choose an override. The crosshair finds you, the person with a star toggles your assistant and the speaker toggles sound. Tap the roster heading to collapse it, swipe the room buttons horizontally, and open **More** for additional controls.
+On phones, open **Projects** to choose a floor, or tap **N waiting** to zoom to an agent. Pinch to zoom the Tower or office and drag to pan inside. The browser remembers the mobile desk zoom when storage is available. The building icon opens the last visited floor or an occupied project, and the exit arrow returns to the skyline. Tower animations start on, even when Reduce Motion is enabled on the device. Tap the animation button to turn them off or back on. The browser remembers your choice. The crosshair finds you, the person with a star toggles your assistant and the speaker toggles sound. Tap the roster heading to collapse it, swipe the room buttons horizontally, and open **More** for additional controls.
 
 
 ## Troubleshooting

@@ -673,7 +673,7 @@ export function maru(
       start = performance.now();
     function next(now: number) {
       if (id !== action) return;
-      const t = matchMedia("(prefers-reduced-motion: reduce)").matches
+      const t = !animateTravel
         ? 1
         : T.MathUtils.clamp((now - start) / ms, 0, 1);
       callback(ease(t));
@@ -792,9 +792,10 @@ export function maru(
     }
     dirty = false;
   }
-  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  let animateTravel = !reducedMotion.matches;
-  let override = false;
+  let animateTravel = true;
+  try {
+    animateTravel = localStorage.getItem("tower.animateTravel") !== "false";
+  } catch { /* Keep animations on when storage is unavailable. */ }
   const motionButton = document.createElement("button");
   motionButton.className = "motion-toggle";
   function showMotion() {
@@ -803,22 +804,8 @@ export function maru(
     motionButton.setAttribute("aria-label", motionButton.title);
     motionButton.setAttribute("aria-pressed", String(animateTravel));
   }
-  try {
-    const saved = localStorage.getItem("tower.animateTravel");
-    if (saved === "true" || saved === "false") {
-      override = true;
-      animateTravel = saved === "true";
-    }
-  } catch { /* Follow the device until the visitor chooses. */ }
   showMotion();
-  reducedMotion.addEventListener("change", () => {
-    if (!override) {
-      animateTravel = !reducedMotion.matches;
-      showMotion();
-    }
-  });
   motionButton.onclick = () => {
-    override = true;
     animateTravel = !animateTravel;
     showMotion();
     try { localStorage.setItem("tower.animateTravel", String(animateTravel)); }

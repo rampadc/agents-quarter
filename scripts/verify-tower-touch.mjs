@@ -26,9 +26,6 @@ try {
   const waiting = page.locator(".waiting summary");
   await waiting.waitFor();
   const button = name => page.getByRole("button", { name, exact: true });
-  await capture("reduced");
-  await button("Enable tower animation").tap();
-  await page.reload();
   await button("Disable tower animation").waitFor();
   await capture("tower");
   await button("Hide assistant").tap();
@@ -82,6 +79,13 @@ try {
   await transition("Close tower", "reverse");
   await projects.waitFor();
   await capture("return");
+  await button("Disable tower animation").tap();
+  await page.reload();
+  await button("Enable tower animation").waitFor();
+  await capture("reduced");
+  await button("Enable tower animation").tap();
+  await page.reload();
+  await button("Disable tower animation").waitFor();
   assert.deepEqual(errors, []);
   await page.close();
 } finally {
