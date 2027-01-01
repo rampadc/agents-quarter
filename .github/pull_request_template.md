@@ -8,7 +8,13 @@ Give setup steps, synthetic inputs, expected results and the tested revision. Re
 
 ## Visual evidence
 
-For visible changes, attach matched screenshots. Include a continuous walkthrough for motion or multi-step interactions. Label viewports and timestamps, link the approved reference and explain deviations. Use synthetic data only. See `docs/design/visual-review.md`.
+**For every visual change, attach screenshots and a video directly to this PR before requesting review.** Local file paths, capture instructions and statements that media is ready do not count as attachments.
+
+- [ ] I attached matched before-and-after screenshots for each affected state and viewport, including desktop and mobile where applicable.
+- [ ] I attached a continuous video walkthrough showing the change in the running app.
+- [ ] I opened the submitted PR, checked that the screenshots display and replayed the video from the PR.
+
+Use synthetic data only. Label the tested revision, viewports and relevant timestamps. Link the approved reference and explain any deviations. See `docs/design/visual-review.md`.
 
 ## Acceptance
 
