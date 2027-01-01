@@ -85,7 +85,11 @@ Codex import is opt-in and reads local session files. [Claude Code setup](docs/i
 
 ### Quick LAN pairing over HTTP
 
-Run `npm run build` and `npm run lan`. Open [the local desktop](http://localhost:4310),
+Plain `npm start` keeps the Tower on this computer and hides **Pair device**.
+To pair a phone, run `npm run build` and start with `npm start -- --lan`.
+Restart without `--lan` to turn off LAN access. Pairing never enables it on future starts.
+
+Open [the local desktop](http://localhost:4310),
 choose **Pair device** and scan the one-use code on the same Wi-Fi. The
 phone connects directly to the selected private IPv4 address on port 4311.
 Bookmark it to return. Scan again after signing out or changing IP addresses.
@@ -97,9 +101,9 @@ to interception or tampering. Never forward either port to the internet.
 No certificates are required. Passkeys require the HTTPS mode below.
 HTTP sessions are stored separately under `tower-lan` in the data directory.
 
-- `npm run lan -- --host <interface>` follows a specific interface. A literal IPv4 address pins the listener.
-- `npm run lan -- --host 0.0.0.0` listens on every IPv4 interface, including VPNs. The QR still uses a concrete private address.
-- `npm run lan -- --advertise tower.local --port 4400` uses an existing resolvable name for the QR and changes the phone port. The desktop remains loopback-only.
+- `npm start -- --lan --host <interface>` follows a specific interface. A literal IPv4 address pins the listener.
+- `npm start -- --lan --host 0.0.0.0` listens on every IPv4 interface, including VPNs. The QR still uses a concrete private address.
+- `npm start -- --lan --advertise tower.local --port 4400` uses an existing resolvable name for the QR and changes the phone port. The desktop remains loopback-only.
 - Equivalent environment variables are `AGENT_QUARTER_LAN_HOST`, `AGENT_QUARTER_LAN_ADVERTISE` and `AGENT_QUARTER_LAN_PORT`.
 
 ### Private Wi-Fi and passkeys

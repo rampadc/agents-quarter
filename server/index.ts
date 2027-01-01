@@ -852,10 +852,7 @@ export async function createApplication(
   return { application, store, port, listenDesktop, syncLan };
 }
 
-if (
-  process.argv[1] &&
-  pathToFileURL(resolve(process.argv[1])).href === import.meta.url
-) {
+export async function startLocal() {
   const { application, port } = await createApplication();
   await application.listen({ host: "127.0.0.1", port });
   console.log("Agents Quarter is listening at " + application.listeningOrigin);
@@ -865,3 +862,8 @@ if (
     });
   }
 }
+
+if (
+  process.argv[1] &&
+  pathToFileURL(resolve(process.argv[1])).href === import.meta.url
+) await startLocal();

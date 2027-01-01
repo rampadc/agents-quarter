@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "concurrently -k \"tsx watch server/index.ts\" \"vite --host 127.0.0.1\"",
     "build": "tsc --noEmit && vite build",
-    "start": "tsx server/index.ts",
+    "start": "tsx scripts/start.mjs",
     "test": "tsx --test tests/*.test.ts integrations/*/*.test.mjs",
     "lint": "eslint .",
     "check": "sh scripts/check.sh",
@@ -19,7 +19,6 @@
     "claude-code": "node scripts/claude-code-setup.mjs",
     "preview:room": "vite --mode prototypes --host 127.0.0.1",
     "invite": "tsx scripts/tower-invite.mjs",
-    "lan": "tsx scripts/start-lan.mjs",
     "private": "tsx scripts/start-private.mjs"
   },
   "dependencies": {
