@@ -180,7 +180,8 @@ function exterior(material: (color: string) => T.Material, live: boolean) {
     obj = new T.Object3D();
   const glassFaces = [0, 1, 2, 3].map((side) => reflections(side, live)),
     nameplate = lettering();
-  const levels = Array.from({ length: 21 }, (_, i) => {
+  const roof = live ? topFloor + 1 : 21;
+  const levels = Array.from({ length: roof }, (_, i) => {
     const floor = new T.Group();
     city.add(floor);
     floor.position.y = i * pitch;
@@ -241,7 +242,7 @@ function exterior(material: (color: string) => T.Material, live: boolean) {
     function band(color: string, y: number, w: number, h: number) {
       part(color, 0, y, 0, w, h, w);
     }
-    if (f === 21) {
+    if (f === roof) {
       // Recessed mechanical penthouse framed by a floating aluminium parapet.
       band("#728998", 0, 32, 0.45);
       band("#90a5ab", 0.26, 31.55, 0.18);
@@ -567,7 +568,7 @@ function exterior(material: (color: string) => T.Material, live: boolean) {
 export function maru(
   renderer: T.WebGLRenderer,
   material: (c: string) => T.Material,
-  enter: (floor: number) => void,
+  enter: (floor: number) => void | Promise<void>,
 
   finish: () => void,
   ready: () => void,
@@ -596,10 +597,11 @@ export function maru(
   back.textContent = "‹ Tower";
   document.querySelector("footer")!.prepend(back);
   let outside = true;
+  const centre = tenants ? 49 : 47;
   let active = true,
     angle = 0.675,
     zoom = 1,
-    focus = 47,
+    focus = centre,
     selected = 12,
     busy = false,
     action = 0;
@@ -861,7 +863,7 @@ export function maru(
       cover.dataset.loading = "Opening " + selected + "F";
       await nextFrame();
       await nextFrame();
-      enter(selected);
+      await enter(selected);
       finish();
     }
     if (inward || refreshed) {
@@ -971,14 +973,14 @@ export function maru(
           if (tenants && i === 1) {
             controls.forEach((b, j) => b.classList.toggle("on", j === 2));
             zoom = 1;
-            focus = 47;
+            focus = centre;
             draw();
             open(1);
             return;
           }
           animate(760, (t) => {
             zoom = z + ([0, 2.68, 1, 2.91][i] - z) * t;
-            focus = y + ([0, 8, 47, 85.5][i] - y) * t;
+            focus = y + ([0, 8, centre, 85.5][i] - y) * t;
           });
         }
       }),
@@ -1018,7 +1020,7 @@ export function maru(
       if (busy) return;
       if (!active) await travel(false);
       zoom = 1;
-      focus = 47;
+      focus = centre;
       draw();
       selected = floor;
       await travel(true);

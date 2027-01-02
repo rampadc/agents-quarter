@@ -2,6 +2,7 @@ import { confirmDismiss } from "../game/dismiss-dialog";
 import { movableRoster, laptopView, modelDetails } from "./inspection";
 import {
   shared,
+  observatoryListing,
   projectFloors,
   projectIndex,
   projectLocation,
@@ -50,8 +51,8 @@ export function connectTower(
   let common: Tenant | undefined;
   const current = () => common ?? list.find((t) => t.id === openId);
   const projectAt = (i: number) => list[projectIndex(page, topFloor - i)];
-  const at = (i: number) =>
-    i >= projectFloors ? shared[topFloor - 1 - i] : projectAt(i);
+  const commonAt = (i: number) => i === 0 ? observatoryListing : shared[topFloor - 1 - i];
+  const at = (i: number) => commonAt(i) ?? projectAt(i);
   let saving = false,
     failure = "";
   function showRoster() {
@@ -262,10 +263,11 @@ export function connectTower(
       this.pick(index % 72);
     },
     open(i: number) {
+      const space = commonAt(i);
       common =
-        i >= projectFloors
+        space
           ? {
-              ...shared[topFloor - 1 - i],
+              ...space,
               id: "shared-" + i,
               workers: [],
               private: false,

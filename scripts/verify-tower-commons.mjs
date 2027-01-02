@@ -41,7 +41,7 @@ try {
   const click = async (name) =>
     p.getByRole("button", { name, exact: true }).click();
   await p.locator(".directory button:visible").first().waitFor();
-  assert.equal(await p.locator(".directory button:visible").count(), 20);
+  assert.equal(await p.locator(".directory button:visible").count(), 21);
   await click("Settings");
   await click("Projects & inbox");
   const field = p.getByLabel("Project name regex");
@@ -52,17 +52,18 @@ try {
   await p.waitForFunction(
     () =>
       document.querySelectorAll(".directory button:not([hidden])").length ===
-      18,
+      19,
   );
   await click("Show matches");
   await p.waitForFunction(
     () =>
       document.querySelectorAll(".directory button:not([hidden])").length ===
-      20,
+      21,
   );
   await p.keyboard.press("Escape");
   await click("Sound off");
   for (const name of [
+    "Observatory",
     "Lobby & gallery",
     "Coffee hall",
     "Conference centre",

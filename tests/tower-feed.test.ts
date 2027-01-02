@@ -113,5 +113,6 @@ test("Project pages fill 5F to 20F, with the first four floors always reserved",
     const { page, floor } = projectLocation(i);
     assert.equal(projectIndex(page, floor), i);
     assert.equal(projectIndex(page, 4), -1);
+    assert.equal(projectIndex(page, 21), -1);
   }
 });

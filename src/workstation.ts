@@ -1,5 +1,6 @@
 import { compactLayout } from "./tower/inspection";
-import { topFloor, projectFloors } from "./tower/commons";
+import { topFloor, projectFloors, observatoryFloor } from "./tower/commons";
+import { createObservatory } from "./tower/observatory-view";
 import { breakPose } from "./tower/break-pose";
 import { icon } from "./tower/icons";
 import { laptopPose } from "./tower/laptop";
@@ -18,6 +19,7 @@ import { connectTower } from "./tower/live";
 import { waitingList } from "./tower/waiting-list";
 import { animateOffice } from "./tower/live-motion";
 let motion: ReturnType<typeof animateOffice> | undefined;
+let skyRoom: ReturnType<typeof createObservatory> | undefined;
 const live = document.documentElement.dataset.tower === "live";
 const visitors = live ? loadVisitors() : [];
 const assistant = {
@@ -25,6 +27,8 @@ const assistant = {
   set(visible: boolean) {
     assistant.visible = visible;
     localStorage.setItem("tower.assistant", visible ? "visible" : "hidden");
+    skyRoom?.appearanceChanged();
+    if (skyRoom && !tower?.active) paint();
     if (!motion) return;
     motion.pair.assistantVisible = visible;
     motion.redraw();
@@ -1106,6 +1110,7 @@ if (live) {
   window.addEventListener("keyup", (e) => held.delete(e.code));
   window.addEventListener("keydown", (e) => {
     if (
+      skyRoom ||
       !interactive() ||
       e.ctrlKey ||
       e.metaKey ||
@@ -1210,7 +1215,7 @@ if (office) {
     main.style.cursor = "grab";
   };
   main.onpointermove = (e) => {
-    if (!drag || !main.hasPointerCapture(e.pointerId) || !e.buttons) return;
+    if (skyRoom || !drag || !main.hasPointerCapture(e.pointerId) || !e.buttons) return;
     const delta = drag.clone().sub(floorPoint(e.clientX, e.clientY));
     centerOn(
       new V(rooms[view][1] + shiftX, 0, rooms[view][2] + shiftZ).add(delta),
@@ -1265,7 +1270,9 @@ function paint(force = false, animation = false) {
     portrait.updateProjectionMatrix();
     renderer.setViewport(0, 0, w, h);
     renderer.setScissor(0, 0, w, h);
-    if (live && motion) {
+    if (skyRoom) {
+      skyRoom.draw(renderer, magnify);
+    } else if (live && motion) {
       cachedFloor ??= floorCache(renderer, scene, portrait);
       cachedFloor(motion.furnitureChanged() || !animation);
       signals?.draw(portrait, motion.heads, motion.pair, motion.boardLabels, motion.reactions);
@@ -1378,17 +1385,19 @@ function tick(t: number) {
     !tower.active &&
     !tower.busy &&
     !document.hidden &&
-    t - stamp >= 1000 / 12
+    (skyRoom || t - stamp >= 1000 / 12)
   ) {
-    const elapsed = Math.floor(((t - stamp) * 12) / 1000);
-    stamp += (elapsed * 1000) / 12;
-    if (!interactive()) releaseKeys();
-    const pressed = (key: string) => Number(held.has(key) || taps.has(key));
-    const horizontal = pressed("KeyD") - pressed("KeyA");
-    const vertical = pressed("KeyS") - pressed("KeyW");
-    taps.clear();
-    const direction = new V(vertical + horizontal, 0, vertical - horizontal);
-    if (motion) {
+    if (skyRoom) {
+      if (skyRoom.update(t)) paint();
+    } else if (motion) {
+      const elapsed = Math.floor(((t - stamp) * 12) / 1000);
+      stamp += (elapsed * 1000) / 12;
+      if (!interactive()) releaseKeys();
+      const pressed = (key: string) => Number(held.has(key) || taps.has(key));
+      const horizontal = pressed("KeyD") - pressed("KeyA");
+      const vertical = pressed("KeyS") - pressed("KeyW");
+      taps.clear();
+      const direction = new V(vertical + horizontal, 0, vertical - horizontal);
       const changed = motion.advance(
         direction.lengthSq() && !held.size ? 1 : Math.min(12, elapsed),
         direction,
@@ -1526,6 +1535,11 @@ furnish()
             interactive() &&
             Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5
           ) {
+            if (skyRoom) {
+              skyRoom.pick(e);
+              down = undefined;
+              return;
+            }
             const i = hit(e);
             if (i >= 0) selectAgent(i);
             else {
@@ -1537,7 +1551,9 @@ furnish()
         });
         main.addEventListener("pointermove", (e) => {
           if (!e.buttons && !tower?.active)
-            main.style.cursor = hit(e) >= 0 ? "pointer" : "grab";
+            main.style.cursor = skyRoom
+              ? (skyRoom.hover(e) ? "pointer" : "default")
+              : (hit(e) >= 0 ? "pointer" : "grab");
         });
         const original = new Set(scene.children);
         const feed = live
@@ -1589,9 +1605,11 @@ furnish()
               : floor === 3
                 ? "Quiet studios"
                 : "Courtyard";
-          if (live && floor <= 4)
+          if (live && (floor <= 4 || floor === observatoryFloor))
             document.querySelector("header b")!.textContent =
               tenant?.task ?? "";
+          const observing = live && floor === observatoryFloor;
+          document.body.classList.toggle("observing", observing);
           if (live && floor !== labelledFloor) {
             const zones = [
               [
@@ -1614,12 +1632,12 @@ furnish()
             document
               .querySelectorAll<HTMLButtonElement>("nav button")
               .forEach((b, i) => {
-                b.hidden = floor <= 4 && i >= 6;
+                b.hidden = observing || (floor <= 4 && i >= 6);
                 b.textContent = zones[floor - 1]?.[i - 1] ?? rooms[i][0];
               });
           }
           labelledFloor = floor;
-          station.visible = !live || floor > 4;
+          station.visible = !observing && (!live || floor > 4);
           const key = JSON.stringify([floor, tenant?.id, feed?.page()]);
           if (key === lastKey) {
             return motion?.sync(workers ?? [], initial, events) ?? false;
@@ -1642,6 +1660,14 @@ furnish()
               }
             }
           current = floor;
+          motion = undefined;
+          skyRoom?.dispose();
+          skyRoom = undefined;
+          if (observing) {
+            skyRoom = createObservatory(paint, { person, pose, looks: visitors, assistant });
+            positions = [];
+            return true;
+          }
           pose(82);
           visitDone = undefined;
           const grid = new FloorGrid();
@@ -1687,6 +1713,7 @@ furnish()
               .querySelectorAll("nav button")
               .forEach((b, i) => b.classList.toggle("on", !i));
             populate(floor, true);
+            return skyRoom?.ready;
           },
           () => paint(true),
           () => {
@@ -1702,11 +1729,11 @@ furnish()
             if (!tower?.active || tower.busy) return;
             // Revisit the last floor, otherwise prefer an occupied project.
             let floor = current && feed.at(topFloor - current) ? current : 0;
-            for (let i = projectFloors - 1; !floor && i >= 0; i--) {
+            for (let i = projectFloors; !floor && i > 0; i--) {
               const tenant = feed.at(i);
               if (tenant && "lit" in tenant && tenant.lit) floor = topFloor - i;
             }
-            await tower.visit(floor || (feed.at(projectFloors - 1) ? topFloor - projectFloors + 1 : 1));
+            await tower.visit(floor || (feed.at(projectFloors) ? topFloor - projectFloors : 1));
           };
           soundUpdate = controls(
             person,
@@ -1717,6 +1744,11 @@ furnish()
               if (!tower || tower.busy) return;
               if (tower.active && compactLayout()) await openTower();
               if (tower.active) return;
+              if (skyRoom) {
+                skyRoom.appearanceChanged();
+                paint();
+                return;
+              }
               motion?.redraw();
               view = 6;
               if (motion)

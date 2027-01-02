@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <link rel="icon" href="data:,">
+  <title>Tidal disruption · Agents Quarter</title>
+  <style>
+    :root { color-scheme: dark; font: 14px system-ui, sans-serif; color: #f5f4f1; background: #05060a; }
+    body { margin: 0; overflow: hidden; }
+    #scene { display: block; width: 100vw; height: 100dvh; touch-action: none; cursor: grab; }
+    #scene:active { cursor: grabbing; }
+    header, footer { position: fixed; left: 0; right: 0; pointer-events: none; }
+    header { top: 0; display: flex; align-items: start; justify-content: space-between; padding: max(28px, env(safe-area-inset-top)) 3.5vw 0; }
+    .eyebrow, #fps { font: 500 10px/1.4 ui-monospace, monospace; letter-spacing: .16em; color: #bbbcc4; text-shadow: 0 1px 5px black; }
+    .eyebrow span { color: #dc9a65; margin: 0 .4em; }
+    h1 { font: 400 clamp(26px, 2.3vw, 38px)/1.1 Georgia, serif; letter-spacing: -.035em; margin: 9px 0; text-shadow: 0 1px 12px #000; }
+    #hint { margin: 0; font-size: 13px; color: #c7c8ce; text-shadow: 0 1px 5px #000; }
+    .actions { display:flex; gap:8px; pointer-events:auto; }
+    #speed { background:#101115ed; color:#ffe0c3; border:1px solid #ffc69566; border-radius:18px; padding:0 9px; cursor:pointer; font:inherit; }
+    #view { padding: 0 13px; border: 1px solid #ffffff36; background: #101115cc; white-space: nowrap; }
+    #view[aria-pressed="true"] { color: #ffc695; border-color: #ffc69580; }
+    #birth { padding: 0 14px; border: 1px solid #ffc69566; color: #ffc695; white-space: nowrap; }
+    #birth:disabled { opacity: .55; cursor: default; }
+    aside { display: flex; gap: 14px; align-items: center; }
+    #fps { letter-spacing: .06em; }
+    button { pointer-events: auto; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 38px; height: 38px; background: none; border: 0; border-radius: 50px; color: inherit; font: 500 13px system-ui, sans-serif; }
+    button:hover { background: #ffffff14; }
+    button:focus-visible, input:focus-visible { outline: 2px solid #fac28d; outline-offset: 2px; }
+    svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+    #hide { color: #bbbcc4; font-size: 12px; }
+    body.clean header, body.clean footer { display: none; }
+    #show { display: none; position: fixed; top: 16px; right: 16px; background: #101115cc; padding: 0 14px; }
+    body.clean #show:focus-visible { display: flex; }
+    @media (hover: none) { body.clean #show { display: flex; } }
+    kbd { border: 1px solid #ffffff38; padding: 2px 5px; border-radius: 4px; font: 11px monospace; }
+    footer { bottom: max(30px, env(safe-area-inset-bottom)); display: flex; justify-content: center; align-items: center; gap: 12px; }
+    @media (max-width: 1100px) {
+      footer { flex-direction: column; }
+      #birth { background: #101115cc; }
+    }
+    .controls { pointer-events: auto; display: flex; align-items: center; gap: 8px; width: min(720px, calc(100vw - 36px)); box-sizing: border-box; background: #101115cc; backdrop-filter: blur(20px); border: 1px solid #ffffff24; border-radius: 22px; padding: 12px 14px; box-shadow: 0 8px 50px #0005; }
+    #play { background: #f5f4f1; color: #16171a; width: 40px; height: 40px; }
+    #play:hover { background: #ffdfbf; }
+    #play svg { fill: currentColor; stroke: none; }
+    #play[aria-pressed="true"] .play, #play[aria-pressed="false"] .pause { display: none; }
+    #seek { flex: 1; min-width: 0; margin: 0 9px; cursor: pointer; height: 38px; appearance: none; background: linear-gradient(to right, #ffc695 var(--position), #ffffff38 var(--position)) center / 100% 3px no-repeat; }
+    #seek::-webkit-slider-thumb { appearance: none; width: 10px; height: 10px; border-radius: 50%; background: #ffe0c3; }
+    #seek::-moz-range-thumb { border: 0; width: 10px; height: 10px; border-radius: 50%; background: #ffe0c3; }
+    .time { font: 12px ui-monospace, monospace; color: #a8aab2; white-space: nowrap; }
+    #elapsed { color: #f5f4f1; }
+    #cinematic { padding: 0 14px; border: 1px solid #ffffff36; white-space: nowrap; }
+    #cinematic[aria-pressed="true"] { color: #ffc695; border-color: #ffc69580; }
+    @media (max-width: 640px) {
+      header { padding-inline: 20px; }
+      .eyebrow { font-size: 9px; letter-spacing: .09em; }
+      #hide, #fps { font-size: 10px; }
+      aside { gap: 4px; }
+      footer { bottom: max(16px, env(safe-area-inset-bottom)); }
+      .controls { display: grid; grid-template-columns: auto auto 1fr auto auto; padding: 8px 12px 12px; gap: 2px; }
+      #seek { grid-column: 1 / -1; grid-row: 1; width: calc(100% - 12px); margin: 0 6px; height: 28px; }
+      .time { font-size: 11px; margin: 0 6px; }
+      #cinematic { font-size: 11px; padding: 0 7px; }
+      #cinematic svg, #hide kbd { display: none; }
+    }
+    @media (max-width: 370px) { .time span { display: none; } }
+  </style>
+</head>
+<body>
+  <canvas id="scene" aria-label="Tidal disruption simulation"></canvas>
+  <button id="show" aria-keyshortcuts="H">Show UI</button>
+  <header>
+    <div>
+      <div class="eyebrow">AGENTS QUARTER <span>/</span> OBSERVATORY</div>
+      <h1>Tidal disruption</h1>
+      <p id="hint">Click a planet to disrupt it.</p>
+    </div>
+    <aside>
+      <span id="fps">– FPS</span>
+      <button id="hide" aria-keyshortcuts="H">Hide UI <kbd>H</kbd></button>
+    </aside>
+  </header>
+  <footer>
+    <div class="actions">
+      <select id="speed" aria-label="Simulation speed" title="Simulation speed">
+        <option value=".5">0.5×</option>
+        <option value="1">1×</option>
+        <option value="1.5" selected>1.5×</option>
+        <option value="2">2×</option>
+        <option value="3">3×</option>
+        <option value="4">4×</option>
+      </select>
+      <button id="view" aria-pressed="false" title="Frame the black hole and a planet">Close view</button>
+      <button id="birth"><span aria-hidden="true">+</span> New agent</button>
+    </div>
+    <div class="controls" role="group" aria-label="Playback">
+      <button id="play" aria-label="Play" aria-pressed="false" aria-keyshortcuts="Space" title="Play (Space)">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path class="play" d="M6 3l15 9-15 9z"/><path class="pause" d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg>
+      </button>
+      <button id="replay" aria-label="Replay" title="Replay in 4 seconds">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4v6h6M3.5 10a9 9 0 1 1 2 8"/></svg>
+      </button>
+      <div class="time"><time id="elapsed">0:00</time><span> / <time id="total">0:04</time></span></div>
+      <input id="seek" type="range" min="0" max="1" value="0" step=".001" aria-label="Playback position">
+      <button id="cinematic" aria-pressed="false" title="Watch cinematic (18 seconds at 1×)">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5M10 9l5 3-5 3z"/></svg>
+        Watch cinematic
+      </button>
+      <button id="reset" aria-label="Reset view" title="Reset view">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/><circle cx="12" cy="12" r="1"/></svg>
+      </button>
+    </div>
+  </footer>
+  <script type="module" src="/prototype/main.js"></script>
+</body>
+</html>

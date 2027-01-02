@@ -74,6 +74,41 @@ const locks: Record<string, number> = {
   "412c29": 1,
   "68463b": 1.7,
 };
+// Copy each pose relative to the rig so the two visitors can turn independently.
+export function avatarModel(person: T.Group) {
+  const group = new T.Group();
+  const parts: {
+    source: T.Mesh;
+    model: T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>;
+    style: ReturnType<typeof styling>;
+  }[] = [];
+  person.traverse(source => {
+    if (!(source instanceof T.Mesh)) return;
+    const model = new T.Mesh(source.geometry, source.material.clone());
+    model.matrixAutoUpdate = false;
+    group.add(model);
+    parts.push({ source, model, style: styling(source) });
+  });
+  const inverse = new T.Matrix4();
+  return {
+    group,
+    apply(look: Look, sit = 0) {
+      person.updateWorldMatrix(true, true);
+      inverse.copy(person.matrixWorld).invert();
+      for (const { source, model, style } of parts) {
+        const color = style(look, sit, model.matrix.multiplyMatrices(inverse, source.matrixWorld));
+        model.visible = !!color;
+        if (color) model.material.color.copy(color);
+        model.matrixWorldNeedsUpdate = true;
+      }
+    },
+    dispose() {
+      group.removeFromParent();
+      for (const { model } of parts) model.material.dispose();
+    },
+  };
+}
+
 export function styling(mesh: T.Mesh) {
   const original = (mesh.material as T.MeshStandardMaterial).color;
   const hex = original.getHexString(),

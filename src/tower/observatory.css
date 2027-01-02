@@ -1,0 +1,41 @@
+.observatory-panel {
+  position: fixed;
+  right: 2vw;
+  top: 4vh;
+  width: min(365px, 90vw);
+  padding: 16px 18px;
+  border: 1px solid #dcc59855;
+  border-radius: 14px;
+  background: #102232f4;
+  color: #fff1d6;
+  font: 14px/1.4 system-ui;
+  z-index: 5;
+}
+.observatory-panel small {
+  display: block;
+  color: #e6c184;
+  font-size: 11px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.observatory-panel strong { display: block; margin-top: 7px; }
+.observatory-panel p { margin: 7px 0 12px; }
+.observatory-panel div { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 8px; }
+.observatory-panel button { padding: 6px 8px; font-size: 13px; }
+.observatory-panel button[aria-pressed="true"] { color: #172536; background: #f5d69f; }
+body:is(.sky,.clear-view) .observatory-panel,
+body:has(#maru.moving) .observatory-panel,
+body.observing:not(.sky) :is(#labels, .locate) { display: none; }
+body.observing:not(.sky) .tower-extras select { display: none; }
+.observatory-panel > button + button { margin-left: 6px; }
+.observatory-panel button:focus-visible { outline: 2px solid #f8d89f; outline-offset: 2px; }
+@media (max-aspect-ratio: 1/1) {
+  .observatory-panel { left: 5vw; top: auto; bottom: 86px; padding: 12px; }
+  .observatory-panel button { min-height: 36px; }
+}
+.observatory-panel progress {
+  width: 100%;
+  height: 12px;
+  margin: 10px 0;
+  accent-color: #ffc775;
+}

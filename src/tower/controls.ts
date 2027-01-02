@@ -3,7 +3,7 @@ import { icon } from "./icons";
 import { spatialMix } from "./spatial";
 import * as T from "three";
 import { OfficeAudio, type AudibleWorker } from "../game/office-audio";
-import { choices, styling, type Look } from "./wardrobe";
+import { avatarModel, choices, type Look } from "./wardrobe";
 
 // A separate camera keeps the fitting room independent of the live floor.
 function portrait(person: T.Group, container: HTMLElement) {
@@ -17,25 +17,10 @@ function portrait(person: T.Group, container: HTMLElement) {
   const sun = new T.DirectionalLight(0xffebd4, 2.2);
   sun.position.set(-2, 4, -4);
   scene.add(sun, new T.HemisphereLight(0xfff6ea, 0xe6bfad, 1.9));
-  person.updateWorldMatrix(true, true);
-  const inv = person.matrixWorld.clone().invert();
-  const renderers: ((look: Look) => void)[] = [];
-  person.traverse((part) => {
-    if (!(part instanceof T.Mesh)) return;
-    const mesh = new T.Mesh(part.geometry, part.material.clone());
-    mesh.matrixAutoUpdate = false;
-    const base = inv.clone().multiply(part.matrixWorld),
-      style = styling(part);
-    scene.add(mesh);
-    renderers.push((look) => {
-      const c = style(look, 0, mesh.matrix.copy(base));
-      mesh.visible = !!c;
-      if (c) mesh.material.color.copy(c);
-      mesh.matrixWorldNeedsUpdate = true;
-    });
-  });
+  const model = avatarModel(person);
+  scene.add(model.group);
   return (look: Look) => {
-    for (const update of renderers) update(look);
+    model.apply(look);
     renderer.render(scene, camera);
   };
 }

@@ -125,6 +125,17 @@ export class Visitors {
     this.path = [];
     this.target = undefined;
   }
+  // At a shared destination the assistant takes the adjacent seat instead
+  // of stopping one pace behind the player.
+  approachSeat(seat: V) {
+    const [you, other] = this.people;
+    this.trail = [];
+    const next = this.grid.route(other.pos, seat, [you.pos])[0];
+    other.moving = false;
+    if (!next) return false;
+    other.move(next);
+    return true;
+  }
   step(direction: V) {
     const [you, other] = this.people;
     const changed = you.moving || other.moving;
